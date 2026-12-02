@@ -12,3 +12,10 @@
 - Home hero video: Angel confirmed it stays (he has the rights).
 - Found: GitHub Pages published this log at /AI-HANDOFF.md. Added _config.yml excluding it from the site (PR #2).
 - Still open (not asked yet): on phones, the burned-in video caption shows behind "See prices", and the Book button wraps to two lines.
+
+## 2026-12-01 (evening) - Claude Code (Mac + PC)
+- Angel asked for a full remake to get more sign-ups for his brother's academy (Coach Leang Valenzuela).
+- Built on branch web/redesign, draft PR #3: sign-up form (opens the parent's own SMS/WhatsApp, nothing stored), coach section with real facts from the coach (4th/5th division Spain & Germany, 8+ years, U6 to college, Palm Beach to Broward), 3-step how it works, FAQ, sticky Sign up/Call bar on phones, shared assets/site.css + assets/signup.js. Prices unchanged.
+- Models: Opus planned/checked; Astra (Codex on PC) failed - its Windows sandbox times out over SSH, wrote nothing; coder agent (Sonnet, Mac) built; code-reviewer agent reviewed (approve, all findings fixed).
+- Checked: 8 pages x 390/768/1440 no sideways scroll, 0 broken images, 0 console errors; form tests; prices identical. Side-by-side shots on the Mac: ~/Desktop/insightout-redesign/.
+- Open: coach photo + real parent reviews (HTML TODO comments only); test the form on a real iPhone/Android; merge PR #3 only after Angel's yes, then check / and /sessions.html return 200.
