@@ -50,3 +50,9 @@
 - PR #14 merged (e488ffc): coach photo in #coach, new #photos "Inside a session" grid (6), coaches photo on about.html, og:image -> media/share.jpg. webp 640/1200, EXIF/GPS stripped. theme.css: #photos joins the green alternation (FAQ now #0f2418). CSS cache v=20261202f.
 - Verified live: /, /sessions.html, /about.html 200; all 8 new images load at 1440/390/320; no sideways scroll. Test browser reports hero.mp4 request cancelled (headless has no H.264); the file itself serves 200.
 - Next: reviews/testimonials (TODO in #coach), parent quotes, free-session decision; 4 Dec Google profile recheck.
+
+## 2026-12-02 (midday) - Google Business Profile audit + fixes (Claude Code + Chrome helper)
+- Read-only audit scored the profile 65/100 (my weighting: reviews 15, verified/category 10, description 8, hours 8, services 8, photos 8, area 6, phone/web 6, posts 6, extra category 5, booking 5, social 4, chat 3, products 3, attributes 3, opening date 2).
+- Angel-approved edits now live: special hours closed 24/25/31 Dec 2026 + 1 Jan 2027 (24/31 were pending at 12:40), opening date January 2021, TikTok + YouTube social links, first post (text only + Sign up -> /#signup). Score now ~75.
+- Not done: Facebook link (Angel: "later"; real page https://www.facebook.com/profile.php?id=61576817632804 - NOT the Colorado "Insight Soccer Training" page), attributes, products (need photo upload; helper file_upload is blocked by the auto-mode classifier), MLK day hours.
+- Reviews: 0. Parent review message approved; Angel/Leang send it. Both g.page review links (...EBM on the site, ...ECE in GBP) open the same review dialog.
