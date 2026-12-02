@@ -12,6 +12,7 @@ const ease = (x, start, end) => {
 };
 const svgNS = 'http://www.w3.org/2000/svg';
 const viewAxis = new Vector3(0, 0, 1);
+const rollAxis = new Vector3(1, 0, 0);
 const cameraRestZ = 1400;
 const diveEnd = 0.66;
 const revealTravel = 14;
@@ -40,10 +41,18 @@ function createShadow() {
 function sampleRollingPath(path) {
   const length = path.getTotalLength();
   const steps = Math.max(1, Math.ceil(length / 6));
-  return Array.from({length: steps + 1}, (_, i) => {
+  const points = Array.from({length: steps + 1}, (_, i) => {
     const distance = length * i / steps;
-    return {point: path.getPointAtLength(distance), distance};
+    return {point: path.getPointAtLength(distance), distance, heading: 0};
   });
+  // The route leaves and arrives vertically. In between, steer the rolling
+  // plane so its horizontal axle stays perpendicular to the path tangent.
+  for (let i = 1; i < steps; i++) {
+    const before = points[i - 1].point;
+    const after = points[i + 1].point;
+    points[i].heading = Math.atan2(after.x - before.x, after.y - before.y);
+  }
+  return points;
 }
 
 function pointAtY(points, y) {
@@ -61,7 +70,18 @@ function pointAtY(points, y) {
     x: mix(a.point.x, b.point.x, t),
     y: mix(a.point.y, b.point.y, t),
     distance: mix(a.distance, b.distance, t),
+    heading: mix(a.heading, b.heading, t),
   };
+}
+
+function settleRoll(roll, settleStart, span, finishRoll) {
+  if (roll <= settleStart) return roll;
+
+  // Match the incoming roll speed, then come to rest on the nearest print.
+  // This cubic has slope 1 at the start and slope 0 at the finish.
+  const t = clamp((roll - settleStart) / span);
+  const advance = span * t * (1 - t) ** 2;
+  return mix(settleStart, finishRoll, ease(t, 0, 1)) + advance;
 }
 
 function routeToGoal(stops, finish, radius) {
@@ -169,7 +189,8 @@ function startStory(elements, context, reducedMotion) {
     logoPixels,
     maxTextureSize: renderer.capabilities.maxTextureSize,
   });
-  const {logoFacingPose, logoRadius, setJourneyPrint} = ball.userData;
+  const {logoFacingPose, logoRadius} = ball.userData;
+  const spin = new Quaternion();
   const header = document.querySelector('.nav');
   const quickActions = document.querySelector('.stickybar');
   const shadow = createShadow();
@@ -222,10 +243,6 @@ function startStory(elements, context, reducedMotion) {
     drawGoal(goal, goalBox, 0);
 
     const points = sampleRollingPath(line);
-    // Choose the landing angle so distance / radius ends on an upright logo.
-    const journeyRoll = points.at(-1).distance / radius;
-    const fullTurn = Math.PI * 2;
-    const landingRoll = Math.round(journeyRoll / fullTurn) * fullTurn - journeyRoll;
     const heroRect = hero.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
     const home = ballHome.getBoundingClientRect();
@@ -234,9 +251,16 @@ function startStory(elements, context, reducedMotion) {
     const landingFocus = height * (phone ? 0.48 : 0.53);
     const heroEnd = routeTop - landingFocus;
     const endScroll = Math.min(maxScroll - 18, routeTop + finish.y - landingFocus);
+    const runupSpan = Math.max(1, Math.min(radius, (heroEnd - heroStart) * (1 - diveEnd)));
+    const entryRoll = runupSpan / (2 * radius);
+    const journeyAngle = points.at(-1).distance / radius;
+    const settleSpan = Math.min(journeyAngle, 2 * Math.PI);
+    const settleStart = entryRoll + journeyAngle - settleSpan;
+    const finishRoll = Math.max(1, Math.round((entryRoll + journeyAngle) / Math.PI)) * Math.PI;
     const overlay = (phone ? quickActions : header)?.getBoundingClientRect().height || 0;
-    // Keep the centered ring inside the space left by the fixed page controls.
-    const closeDiameter = Math.min(width, Math.max(1, height - 2 * overlay));
+    // Fill the available width or height while keeping the ring in view.
+    const diveY = (height + (phone ? -overlay : overlay)) / 2;
+    const closeDiameter = Math.min(width, Math.max(1, height - overlay));
     const closeRadius = closeDiameter * 0.49 / logoRadius;
     const firstCopyEntry = (routeTop + stopBoxes[0].top - height - heroStart) /
       Math.max(heroEnd - heroStart, 1);
@@ -245,16 +269,14 @@ function startStory(elements, context, reducedMotion) {
     renderer.setSize(width, height, false);
     camera.left = -width / 2;
     camera.right = width / 2;
-    camera.top = height / 2;
-    camera.bottom = -height / 2;
 
     return {
       width, height, routeTop, routeLeft: routeRect.left, heroStart, heroEnd, phone,
       homeX: home.left + home.width / 2,
       homeY: home.top + home.height / 2 - stageRect.top,
       homeRadius: Math.min(home.width, home.height) * 0.48,
-      closeRadius, clearCopyBy, goalBox, endScroll, finish, stopBoxes, points, radius,
-      landingFocus, landingRoll,
+      diveY, closeRadius, clearCopyBy, goalBox, endScroll, finish, stopBoxes, points, radius,
+      landingFocus, runupSpan, entryRoll, settleStart, settleSpan, finishRoll,
     };
   }
 
@@ -267,8 +289,8 @@ function startStory(elements, context, reducedMotion) {
     }
 
     const {width, height, phone, heroStart, heroEnd, routeTop, routeLeft, homeX, homeY,
-      homeRadius, closeRadius, clearCopyBy, radius, landingFocus, stopBoxes, finish, endScroll,
-      goalBox, points, landingRoll} = layout;
+      homeRadius, diveY, closeRadius, clearCopyBy, radius, landingFocus, stopBoxes, finish, endScroll,
+      goalBox, points, runupSpan, entryRoll, settleStart, settleSpan, finishRoll} = layout;
     const scroll = window.scrollY;
     const first = stopBoxes[0];
     const time = clamp((scroll - heroStart) / Math.max(heroEnd - heroStart, 1));
@@ -282,9 +304,10 @@ function startStory(elements, context, reducedMotion) {
     let y;
     let size;
     let roll;
-    let print = 1;
+    let heading = 0;
     let ripple = 0;
     let zoom = 1;
+    let viewCenterY = height / 2;
     let cameraX = width / 2;
     let cameraY = -height / 2;
     let cameraZ = cameraRestZ;
@@ -292,12 +315,13 @@ function startStory(elements, context, reducedMotion) {
       const center = heroFocused ? 0 : ease(time, 0.29, 0.41);
       const dive = heroFocused ? 0 : ease(time, 0.41, diveEnd);
       const land = heroFocused ? 0 : ease(time, diveEnd, 1);
+      const runup = heroFocused ? 0 : clamp(1 - (heroEnd - scroll) / runupSpan);
+      const runupDistance = runupSpan * runup ** 2 / 2;
       const startY = homeY + Math.max(0, heroStart - scroll);
       x = mix(mix(homeX, width / 2, center), first.x + routeLeft, land);
-      y = mix(mix(startY, height / 2, center), routeTop - scroll, land);
+      y = mix(mix(startY, diveY, center), routeTop - scroll + runupDistance - runupSpan / 2, land);
       size = mix(mix(homeRadius, closeRadius, dive), radius, land);
-      roll = landingRoll * land;
-      print = land;
+      roll = runupDistance / radius;
 
       // Pan to the print first, then push straight toward its centre. The
       // orthographic zoom supplies magnification during the push.
@@ -305,6 +329,7 @@ function startStory(elements, context, reducedMotion) {
       cameraY = mix(mix(cameraY, -startY, center), cameraY, land);
       cameraZ = mix(mix(cameraRestZ, homeRadius + 1, dive), cameraRestZ, land);
       zoom = mix(mix(1, closeRadius / Math.max(1, homeRadius), dive), 1, land);
+      viewCenterY = mix(mix(viewCenterY, diveY, center), viewCenterY, land);
 
       // Begin clearing the first text panel before it enters the viewport.
       const firstTop = routeTop + first.top - scroll;
@@ -324,7 +349,11 @@ function startStory(elements, context, reducedMotion) {
       x = routeLeft + point.x;
       y = routeTop + point.y - scroll;
       size = radius;
-      roll = landingRoll + point.distance / radius;
+      const endDistance = points.at(-1).distance;
+      // The final bend can still be turning as the ball reaches the net.
+      const settleHeading = ease(point.distance, endDistance - radius / 4, endDistance);
+      heading = point.heading * (1 - settleHeading);
+      roll = settleRoll(entryRoll + point.distance / radius, settleStart, settleSpan, finishRoll);
       const impact = ease(routeY, finish.y - radius * 1.4, finish.y);
       ripple = Math.sin(impact * Math.PI * 3) * impact * (1 - impact) * 3;
     }
@@ -342,13 +371,19 @@ function startStory(elements, context, reducedMotion) {
 
     camera.position.set(cameraX, cameraY, cameraZ);
     camera.zoom = zoom;
+    const lensOffsetY = (viewCenterY - height / 2) / zoom;
+    camera.top = height / 2 + lensOffsetY;
+    camera.bottom = -height / 2 + lensOffsetY;
     camera.updateProjectionMatrix();
     const worldX = cameraX + (x - width / 2) / zoom;
-    const worldY = cameraY + (height / 2 - y) / zoom;
+    const worldY = cameraY + (viewCenterY - y) / zoom;
     ball.position.set(worldX, worldY, 0);
     ball.scale.setScalar(size / zoom);
-    ball.quaternion.setFromAxisAngle(viewAxis, roll).multiply(logoFacingPose);
-    setJourneyPrint(print, roll);
+    // Steering turns the axle with the line. The distance-driven spin carries
+    // both prints past the camera along its rolling plane.
+    ball.quaternion.setFromAxisAngle(viewAxis, heading)
+      .multiply(spin.setFromAxisAngle(rollAxis, roll))
+      .multiply(logoFacingPose);
     const shadowStrength = 1 - ease(size, width * 0.22, width * 0.46);
     shadow.position.set(worldX + size * 0.14 / zoom, worldY - size * 0.85 / zoom, -900);
     shadow.scale.set(size * 2.6 / zoom, size * 0.64 / zoom, 1);

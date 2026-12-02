@@ -9,7 +9,8 @@ const WHITE_LEATHER = '#eeeae0';
 const PANEL_EDGE_INSET = 0.012;
 const PANEL_EDGE_DEPTH = 0.011;
 const LOGO_PRINT_SCALE = 0.86;
-const JOURNEY_PRINT_FRACTION = 0.575;
+const LOGO_WIDTH = 465;
+const LOGO_DIAMETER = 464;
 
 // Truncate the 12 vertices into pentagons and the 20 triangles into hexagons.
 function panelLayout() {
@@ -67,19 +68,17 @@ function leatherGrain() {
   return texture;
 }
 
-function createLogoTexture(anisotropy, resolution, leather = true) {
+function createLogoTexture(anisotropy, resolution) {
   const tile = document.createElement('canvas');
   tile.width = tile.height = resolution;
   const context = tile.getContext('2d');
-  if (leather) {
-    context.fillStyle = WHITE_LEATHER;
-    context.fillRect(0, 0, tile.width, tile.height);
-  }
+  context.fillStyle = WHITE_LEATHER;
+  context.fillRect(0, 0, tile.width, tile.height);
 
   // Trace the ring, bar and dot from media/logo.png in its 465 × 464 pixel
   // coordinates so the close-up gets clean edges at the chosen texture size.
-  const scale = tile.width * LOGO_PRINT_SCALE / 465;
-  context.translate((tile.width - 465 * scale) / 2, (tile.height - 464 * scale) / 2);
+  const scale = tile.width * LOGO_PRINT_SCALE / LOGO_WIDTH;
+  context.translate((tile.width - LOGO_WIDTH * scale) / 2, (tile.height - LOGO_DIAMETER * scale) / 2);
   context.scale(scale, scale);
   context.fillStyle = '#ff914d';
   context.beginPath();
@@ -94,43 +93,10 @@ function createLogoTexture(anisotropy, resolution, leather = true) {
   context.fill();
 
   const texture = new CanvasTexture(tile);
+  texture.channel = 1;
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = anisotropy;
   return texture;
-}
-
-function applyJourneyPrint(material, uniforms) {
-  // Sample the same print across adjacent leather panels before lighting.
-  // The existing geometry, seams, grain and stitches still shape the result.
-  material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = 'varying vec3 vFootballPosition;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>',
-      '#include <begin_vertex>\nvFootballPosition = position;',
-    );
-    shader.fragmentShader = `
-      varying vec3 vFootballPosition;
-      uniform float journeyPrintAmount;
-      uniform sampler2D journeyPrintMap;
-      uniform vec3 journeyPrintFront;
-      uniform vec3 journeyPrintRight;
-      uniform vec3 journeyPrintUp;
-    ` + shader.fragmentShader.replace('#include <map_fragment>', `
-      if (journeyPrintAmount > 0.0 && dot(vFootballPosition, journeyPrintFront) > 0.0) {
-        vec2 printUv = vec2(dot(vFootballPosition, journeyPrintRight),
-                            dot(vFootballPosition, journeyPrintUp)) + 0.5;
-        #ifdef USE_MAP
-          // The hero panel keeps its high-res texture as this projection grows.
-          diffuseColor.rgb = texture2D(map, printUv).rgb;
-        #else
-          vec4 ink = texture2D(journeyPrintMap, printUv);
-          diffuseColor.rgb = mix(diffuseColor.rgb, ink.rgb, ink.a);
-        #endif
-      } else {
-        #include <map_fragment>
-      }
-    `);
-  };
 }
 
 function makePanel(panel, positions, normals, uvs, threads) {
@@ -229,13 +195,6 @@ export function createFootball({
     panel.center.dot(front.center) < best.center.dot(front.center) ? panel : best);
   const logoPanels = [front, back];
   const grain = leatherGrain();
-  const journeyPrint = {
-    journeyPrintAmount: {value: 0},
-    journeyPrintMap: {value: createLogoTexture(anisotropy, Math.min(512, maxTextureSize), false)},
-    journeyPrintFront: {value: new Vector3()},
-    journeyPrintRight: {value: new Vector3()},
-    journeyPrintUp: {value: new Vector3()},
-  };
   const seam = new Mesh(
     new SphereGeometry(0.987, 64, 40),
     new MeshStandardMaterial({color: 0x35362f, roughness: 0.94}),
@@ -256,25 +215,14 @@ export function createFootball({
     for (const panel of black ? [] : logoPanels) {
       const start = positions.length / 3;
       makePanel(panel, positions, normals, uvs, threads);
-      const {outward, right, up, radius} = writeLogoUvs(panel, positions, start, logoUvs, viewUp);
+      // A half turn about the screen's horizontal axis brings the back print up.
+      const printUp = panel === front ? viewUp : viewUp.clone().negate();
+      const {outward, right, up, radius} = writeLogoUvs(panel, positions, start, logoUvs, printUp);
       if (panel === front) {
         // Invert the print's local axes to face the camera with the artwork upright.
         const basis = new Matrix4().makeBasis(right, up, outward);
         group.userData.logoFacingPose = new Quaternion().setFromRotationMatrix(basis).invert();
-        const heroPrintRadius = radius * LOGO_PRINT_SCALE;
-        group.userData.logoRadius = heroPrintRadius;
-        journeyPrint.journeyPrintFront.value.copy(outward);
-        group.userData.setJourneyPrint = (amount, roll) => {
-          journeyPrint.journeyPrintAmount.value = amount;
-          const printRadius = heroPrintRadius + (JOURNEY_PRINT_FRACTION - heroPrintRadius) * amount;
-          const printScale = LOGO_PRINT_SCALE / (2 * printRadius);
-          // Let the panels roll all the way around while the crest leans gently.
-          const correction = (0.13 * Math.sin(roll) - roll) * amount;
-          const cos = printScale * Math.cos(correction);
-          const sin = printScale * Math.sin(correction);
-          journeyPrint.journeyPrintRight.value.copy(right).multiplyScalar(cos).addScaledVector(up, sin);
-          journeyPrint.journeyPrintUp.value.copy(up).multiplyScalar(cos).addScaledVector(right, -sin);
-        };
+        group.userData.logoRadius = radius * LOGO_PRINT_SCALE * LOGO_DIAMETER / LOGO_WIDTH;
       }
     }
 
@@ -288,7 +236,6 @@ export function createFootball({
       bumpMap: grain,
       bumpScale: 0.012,
     });
-    applyJourneyPrint(material, journeyPrint);
     const mesh = new Mesh(geometry, material);
     group.add(mesh);
 
@@ -301,8 +248,6 @@ export function createFootball({
       printed.color.setHex(0xffffff);
       const resolution = 2 ** Math.ceil(Math.log2(logoPixels / LOGO_PRINT_SCALE));
       printed.map = createLogoTexture(anisotropy, Math.min(4096, maxTextureSize, Math.max(1024, resolution)));
-      printed.map.channel = 1;
-      applyJourneyPrint(printed, journeyPrint);
       geometry.addGroup(0, plainCount, 0);
       geometry.addGroup(plainCount, vertexCount - plainCount, 1);
       mesh.material = [material, printed];
