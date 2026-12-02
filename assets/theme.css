@@ -1,0 +1,72 @@
+/* Shared by A and B: orange primary buttons, deeper green accent. Colours only. */
+:root {
+  --orange: #ff914d;
+  --orange-hi: #ffab77;
+  --on-orange: #1a0e05;
+  --green: #3fd877;
+  --link: #3fd877;
+  --focus: #3fd877;
+}
+.btn { --btn-bg: var(--orange); --btn-border: var(--orange); color: var(--on-orange); }
+.btn:not(.ghost):not(.wa):hover { --btn-bg: var(--orange-hi); --btn-border: var(--orange-hi); }
+.skip { background: var(--orange); color: var(--on-orange); }
+.linkbtn.primary { background: var(--orange); border-color: var(--orange); color: var(--on-orange); }
+.linkbtn.primary:hover { background: var(--orange-hi); border-color: var(--orange-hi); }
+.linkbtn.primary small, .linkbtn.primary::after { color: #4a2208; }
+.story-enabled .btn.story-ball-nudge::after { box-shadow: 0 0 11px #ff914da6; }
+.story-enabled .story-ball-nudge:not(.btn) > :is(.story-ball-action, .story-ball-word)::after,
+.story-enabled .reel-media:has(> .story-ball-nudge)::after {
+  box-shadow: inset 0 0 9px #3fd87766, 0 0 9px #3fd87799;
+}
+/* B: Pitch rhythm. Black hero + sign-up/footer; pitch green and off-white sections between. */
+/* Deep pitch green sections, alternating two shades. */
+:is(.story-light, #reels, .sessions-page #process, .sessions-page #process + section, .sessions-page #gallery) {
+  color-scheme: dark;
+  --bg: #0f2418;
+  --ink: #f5f8f4;
+  --muted: #c6d5ca;
+  --panel: #0a1a10;
+  --line: #3f6f52;
+  --link: #3fd877;
+  --focus: #7ff0a8;
+  background: var(--bg);
+  color: var(--ink);
+}
+:is(#coach, #faq, .sessions-page #process + section) { --bg: #12301f; }
+.reel-media { background: #050a06; }
+
+/* Off-white price sections with dark outlined cards. */
+:is([id=packages], .prices-page .pagehead + section) {
+  color-scheme: light;
+  --bg: #f3f1ea;
+  --ink: #121a15;
+  --muted: #444f47;
+  --panel: #f3f1ea;
+  --line: #8b9487;
+  --link: #0f6b34;
+  --focus: #0f6b34;
+  --green: #0f6b34;
+  background: var(--bg);
+  color: var(--ink);
+}
+[id=packages] .btn:not(.ghost), .prices-page .pagehead + section .btn:not(.ghost) { box-shadow: 0 0 0 1.5px #121a15; }
+.pack, [id=packages] .pack {
+  --bg: #0e1710;
+  --panel: #0e1710;
+  --ink: #f5f8f4;
+  --muted: #bccabf;
+  --line: #66796b;
+  --link: #3fd877;
+  --focus: #3fd877;
+  --green: #3fd877;
+  background: #0e1710;
+  color: var(--ink);
+  border: 1px solid #3b5445;
+  border-top: 3px solid #66796b;
+}
+.pack.featured, [id=packages] .pack.featured { background: #15241a; border-top-color: var(--orange); }
+[id=packages] .pack .btn:not(.ghost) { box-shadow: none; }
+.pitch-edge { --pitch-stroke: #3f5a49; --pitch-weight: 11px; }
+
+/* Most popular tag matches the orange featured edge */
+.pack .tagline { background: #ff914d; color: #1a0e05; }

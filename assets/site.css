@@ -503,8 +503,8 @@ html:has(.home-page), .home-page { overflow-x: clip; }
   display: block;
   position: relative;
   z-index: 27;
-  width: calc(2.2 * var(--story-ball-diameter));
-  height: calc(2 * var(--story-ball-diameter));
+  width: min(calc(3.4 * var(--story-ball-diameter)), 86vw);
+  height: min(calc(3 * var(--story-ball-diameter)), 76vw);
   margin: calc(var(--story-ball-diameter) + 48px) auto 0;
   pointer-events: none;
 }
@@ -515,7 +515,7 @@ html:has(.home-page), .home-page { overflow-x: clip; }
 }
 .goal-pulse {
   position: absolute;
-  width: var(--story-ball-diameter);
+  width: calc(1.4 * var(--story-ball-diameter));
   aspect-ratio: 1;
   border: 1px solid #ff914d;
   border-radius: 50%;
@@ -529,12 +529,12 @@ html:has(.home-page), .home-page { overflow-x: clip; }
 }
 .story-enabled .goal-caption {
   position: absolute;
-  top: calc(var(--story-ball-diameter) * .6 + 10px);
+  top: calc(var(--story-ball-diameter) * 1.05 + 12px);
   opacity: 0;
   transform: translateX(-50%);
   transition: opacity .2s ease;
 }
-.goal-title { display: block; font-size: clamp(1.9rem, 5vw, 3.7rem); }
+.goal-title { display: block; font-size: clamp(3.4rem, 15vw, 7.5rem); line-height: .9; }
 .story-enabled .goal-title { clip-path: inset(100% 0 0); white-space: nowrap; }
 .story-enabled .goal-title > span { display: inline-block; }
 .goal-title > span:nth-child(1) { --goal-letter-offset: -.48em; }
@@ -569,7 +569,7 @@ html:has(.home-page), .home-page { overflow-x: clip; }
   from { transform: translateX(var(--goal-letter-offset)); }
   to { transform: translateX(0); }
 }
-.story-enabled #signup.story-stop { padding-bottom: 50px; }
+.story-enabled #signup.story-stop { padding-bottom: 88px; }
 #signup.story-stop {
   background: radial-gradient(ellipse at 83% 35%, #1c3a2a, transparent 52%), #0a100c;
 }
@@ -947,7 +947,9 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
     position: absolute;
     left: 80%;
     bottom: 112px;
-    width: clamp(calc(2.2 * var(--story-ball-diameter)), 23vw, 320px);
+    width: clamp(calc(3 * var(--story-ball-diameter)), 32vw, 480px);
+    height: auto;
+    aspect-ratio: 17 / 15;
     margin: 0;
     transform: translateX(-50%);
   }
