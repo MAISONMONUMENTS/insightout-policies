@@ -18,7 +18,6 @@ const dockEnd = 0.05;
 const launchEnd = 0.3;
 const diveEnd = 0.55;
 const trailStart = 0.8;
-const phaseEnds = [dockEnd, launchEnd, diveEnd, trailStart];
 const tileRatio = 2.2;
 const bitmapTileRatio = 1.18;
 const mobileBitmapLimit = 4096;
@@ -248,29 +247,14 @@ function ballPose(layout, scroll, progress) {
   };
 }
 
-function followScroll(progress, target, elapsed, height) {
+function followScroll(progress, target, elapsed, height, inputDelta) {
   const gap = target - progress;
   const distance = Math.abs(gap);
-  if (distance <= settleEpsilon || distance > snapLagScreens * height) return target;
-
-  // Start at the nearest edge of the phase selected by native scrolling.
-  // Adjacent phases share a pose there, including the swap to the rolling canvas.
-  let phaseStart = 0;
-  let phaseEnd = Infinity;
-  for (const end of phaseEnds) {
-    const boundary = end * height;
-    if (target < boundary) {
-      phaseEnd = boundary;
-      break;
-    }
-    phaseStart = boundary;
-  }
-  const phaseProgress = clamp(progress, phaseStart, phaseEnd);
-  if (phaseProgress !== progress) return phaseProgress;
+  if (inputDelta === undefined && (distance <= settleEpsilon || distance > snapLagScreens * height)) return target;
 
   const speed = mix(heroScreensPerSecond, maxScreensPerSecond, ease(progress / height, trailStart, 1.15));
   const maxStep = height * speed * elapsed / 1000;
-  const step = gap * -Math.expm1(-elapsed / animationTimeConstant);
+  const step = (inputDelta ?? gap) * -Math.expm1(-elapsed / animationTimeConstant);
   return progress + clamp(step, -maxStep, maxStep);
 }
 
@@ -324,9 +308,8 @@ function watchPasses(targets) {
       if (observer !== band) return;
       for (const entry of entries) {
         const state = buttons.get(entry.target);
-        const nearPin = previousY >= state.top - highlightRange - revealTravel &&
-          previousY <= state.bottom + highlightRange + revealTravel;
-        if (entry.isIntersecting && entry.boundingClientRect.height > 0 && nearPin) pulse(entry.target, state);
+        const inBand = previousY >= state.bandTop && previousY <= state.bandBottom;
+        if (entry.isIntersecting && entry.boundingClientRect.height > 0 && inBand) pulse(entry.target, state);
       }
     }, {rootMargin: `${highlightRange - pinY}px 0px ${pinY + highlightRange - view}px 0px`});
     observer = band;
@@ -334,13 +317,17 @@ function watchPasses(targets) {
   }
 
   function measure(scroll, layout) {
+    previousY = Math.min(Math.max(0, scroll), layout.goalScroll) + layout.pinY;
     for (const [element, state] of buttons) {
       const rect = element.getBoundingClientRect();
       const visible = rect.height > 0 && !element.closest('[hidden], details:not([open])');
-      state.top = visible ? rect.top + scroll : Infinity;
-      state.bottom = visible ? rect.bottom + scroll : Infinity;
+      state.bandTop = visible ? rect.top + scroll - highlightRange : Infinity;
+      state.bandBottom = visible ? rect.bottom + scroll + highlightRange : Infinity;
+      state.height = rect.height;
+      if (!visible || previousY < state.bandTop - state.height || previousY > state.bandBottom + state.height) {
+        state.armed = true;
+      }
     }
-    previousY = Math.min(scroll, layout.goalScroll) + layout.pinY;
     resize(layout.pinY);
   }
 
@@ -348,13 +335,12 @@ function watchPasses(targets) {
     const y = Math.min(scroll, layout.goalScroll) + layout.pinY;
     if (y === previousY) return;
     for (const [element, state] of buttons) {
-      const {top, bottom} = state;
-      // The observer handles normal passes. Catch a flick that crossed its
-      // entire band between snapshots using the measured document positions.
-      const skipped = (previousY < top - highlightRange && y > bottom + highlightRange) ||
-        (previousY > bottom + highlightRange && y < top - highlightRange);
-      if (skipped) pulse(element, state);
-      if (y < top - layout.height || y > bottom + layout.height) state.armed = true;
+      const {bandTop, bandBottom, height} = state;
+      // Check entry from either side, including flicks over the entire band
+      // between observer samples. Keep the pulse disarmed while nearby.
+      const crossed = (previousY < bandTop && y >= bandTop) || (previousY > bandBottom && y <= bandBottom);
+      if (crossed) pulse(element, state);
+      if (y < bandTop - height || y > bandBottom + height) state.armed = true;
     }
     previousY = y;
   }
@@ -444,6 +430,9 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
   let progress;
   let frame = 0;
   let previousTime;
+  let previousScroll;
+  let inputTarget;
+  let followInputUntil = 0;
   let enabled = false;
   let contextLost = false;
   let renderFailed = false;
@@ -592,11 +581,28 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
     // Scroll is sampled throughout momentum and while the animation catches up.
     // All viewport, element and path geometry comes from measure().
     const scroll = Math.max(0, window.scrollY);
+    highlights.pass(scroll, layout);
     const target = Math.min(scroll, layout.goalScroll);
+    const delta = target - Math.min(previousScroll ?? scroll, layout.goalScroll);
+    previousScroll = scroll;
     const elapsed = previousTime === undefined ? 1000 / 60 : clamp(now - previousTime, 0, 50);
-    progress = followScroll(progress ?? target, target, elapsed, layout.height);
-    const isRolling = scroll >= trailStart * layout.height;
+    progress ??= target;
+    // A reversal can leave the raw target on the old side of the ball. Smooth
+    // toward the signed input step, including between wheel/touch samples.
+    if (delta) {
+      if (delta * (target - progress) < 0) {
+        inputTarget = clamp(progress + delta, 0, layout.goalScroll);
+        followInputUntil = now + animationTimeConstant;
+      } else {
+        followInputUntil = 0;
+      }
+    }
+    const inputDelta = now < followInputUntil
+      ? Math.min(inputTarget, layout.goalScroll) - progress
+      : undefined;
+    progress = followScroll(progress, target, elapsed, layout.height, inputDelta);
     const {x, y, diameter, rotation, roll, heading} = ballPose(layout, scroll, progress);
+    const isRolling = roll !== undefined;
     const scale = isRolling ? 1 : diameter * bitmapTileRatio / bitmapCssSize;
     try {
       if (isRolling && (!rolling || roll !== previousRoll || heading !== previousHeading)) {
@@ -616,7 +622,7 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
         wrapper.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale}) rotateZ(${rotation}rad)`;
         previousPose = {x, y, scale, rotation};
       }
-      updateHero(scroll / layout.height);
+      updateHero(progress / layout.height);
       updateGoal(scroll);
     } catch {
       renderFailed = true;
@@ -650,7 +656,8 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
   function syncScrollPosition() {
     cancelAnimationFrame(frame);
     frame = 0;
-    previousTime = progress = undefined;
+    previousTime = previousScroll = progress = undefined;
+    followInputUntil = 0;
     measure();
   }
 
@@ -697,7 +704,8 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
       highlights.disconnect();
       cancelAnimationFrame(frame);
       frame = 0;
-      previousTime = previousPose = progress = undefined;
+      previousTime = previousScroll = previousPose = progress = undefined;
+      followInputUntil = 0;
       layout = undefined;
       root.style.removeProperty('--story-nav-height');
       root.style.removeProperty('--story-tail');
