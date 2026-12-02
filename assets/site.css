@@ -1105,3 +1105,8 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
 }
 
 #su-name { scroll-margin-top: 44px; }
+
+/* iPhone: the black menu bar also fills the strip behind the clock and battery,
+   so page content never shows through above it. Landscape keeps text clear of the notch. */
+.nav { padding-top: env(safe-area-inset-top, 0px); }
+.wrap { width: min(calc(100% - 2 * max(var(--gutter), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))), 1280px); }
