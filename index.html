@@ -14,7 +14,6 @@
 <meta property="og:url" content="https://insightoutfc.com/">
 <meta name="theme-color" content="#080b09">
 <link rel="stylesheet" href="assets/site.css">
-<script>document.documentElement.className+=' js'</script>
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -65,7 +64,7 @@
 <section id="how"><div class="wrap">
   <div class="sec-head"><p class="kicker">How it works</p><h2 class="cond">Three steps. No guesswork.</h2></div>
   <ol class="steps3">
-    <li><h3 class="cond">Send the form</h3><p>The player&rsquo;s age, position and the one thing that has to improve. It takes about a minute.</p></li>
+    <li><h3 class="cond">Send the form</h3><p>The player&rsquo;s age, position and the one thing that has to improve.</p></li>
     <li><h3 class="cond">Coach Leang texts back</h3><p>A time for the first session, the same day.</p></li>
     <li><h3 class="cond">Train</h3><p>Every session is coached live, filmed and tracked, so progress is visible, not vibes.</p></li>
   </ol>
@@ -107,9 +106,9 @@
   <!-- TODO(angel): reviews / testimonials -->
   <div class="coach">
     <div class="coach-card">
-      <img src="media/logo.png" alt="" aria-hidden="true" width="220" height="220" loading="lazy">
-      <p class="role">Your coach</p>
-      <p class="nm cond">Coach Leang Valenzuela</p>
+      <img class="mark" src="media/logo.png" alt="Insight Out logo" width="96" height="96" loading="lazy">
+      <p class="nm cond">Coached live.<br>Filmed.<br>Tracked.</p>
+      <p class="role">60&#8242; private &middot; 75&#8242; group</p>
     </div>
     <div class="coach-body">
       <p class="kicker">Meet the coach</p>
@@ -152,14 +151,14 @@
       <h2 id="signup-h" class="cond">Sign up for training</h2>
       <p class="lead">Tell Coach Leang the player’s age, position and the one thing that has to improve. You get a time back the same day.</p>
       <ul>
-        <li>Takes about a minute</li>
+        <li>A short form: age, position and the one thing to improve</li>
         <li>Your text or WhatsApp app opens with the message ready to send</li>
         <li>Every session is coached live, filmed and tracked</li>
       </ul>
     </div>
     <div>
       <div class="formcard">
-        <form id="signup-form" class="signup-form" novalidate>
+        <form id="signup-form" class="signup-form" action="javascript:void(0)" method="post" novalidate>
           <div class="fields">
             <div class="field full">
               <label for="su-name">Parent / player name</label>
@@ -207,6 +206,7 @@
               <a class="btn" id="send-sms" href="sms:+15616391645">Send by text</a>
               <a class="btn wa" id="send-wa" href="https://wa.me/15616391645" target="_blank" rel="noopener">Send on WhatsApp</a>
             </div>
+            <p class="hint" style="margin-top:12px">On a computer? Use WhatsApp or call.</p>
           </div>
         </form>
         <div class="nojs">
