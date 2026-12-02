@@ -1110,14 +1110,15 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
    so page content never shows through above it. Landscape keeps text clear of the notch. */
 .nav { padding-top: env(safe-area-inset-top, 0px); }
 .wrap { width: min(calc(100% - 2 * max(var(--gutter), env(safe-area-inset-left, 0px), env(safe-area-inset-right, 0px))), 1280px); }
-/* A fixed black strip at the very top: iPhone Safari colours the clock/battery area
-   from a fixed bar touching the top edge, so this keeps that area solid black. */
-body::before {
-  content: "";
+/* iPhone Safari (iOS 26+) colours the clock/battery strip from a fixed bar
+   touching the top edge. A real 12px element, full width, at top:0. */
+.ios-tint {
   position: fixed;
-  inset: 0 0 auto;
-  height: max(env(safe-area-inset-top, 0px), 1px);
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 12px;
   background: #080b09;
-  z-index: 60;
+  z-index: 999;
   pointer-events: none;
 }
