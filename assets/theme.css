@@ -32,7 +32,7 @@
   background: var(--bg);
   color: var(--ink);
 }
-:is(#coach, #faq, .sessions-page #process + section) { --bg: #12301f; }
+:is(#coach, #photos, .sessions-page #process + section) { --bg: #12301f; }
 .reel-media { background: #050a06; }
 
 /* Off-white price sections with dark outlined cards. */
