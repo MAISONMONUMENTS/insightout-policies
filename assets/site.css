@@ -231,7 +231,7 @@ footer{border-top:1px solid var(--line);padding:46px 0 40px;color:var(--muted);f
   .foot>div:first-child{grid-column:1/-1}
 }
 @media(max-width:720px){
-  .hero .veil{background:linear-gradient(180deg,rgba(8,11,9,.45) 0%,rgba(8,11,9,.6) 28%,rgba(8,11,9,.9) 55%,rgba(8,11,9,.97) 100%)}
+  .hero .veil{background:linear-gradient(180deg,rgba(8,11,9,.45) 0%,rgba(8,11,9,.62) 25%,rgba(8,11,9,.93) 48%,rgba(8,11,9,.98) 70%,rgba(8,11,9,.98) 100%)}
   html{scroll-padding-top:16px}
   .nav{position:relative}
   .nav .wrap{flex-wrap:wrap;gap:0;min-height:0;padding-top:6px}
@@ -244,7 +244,7 @@ footer{border-top:1px solid var(--line);padding:46px 0 40px;color:var(--muted);f
   .fields{grid-template-columns:1fr}
   .formcard{padding:22px 18px;border-radius:20px}
   .coach-body .cols{grid-template-columns:1fr}
-  .coach-card{min-height:240px}
+  .coach-card{min-height:330px}
   .reels{grid-template-columns:1fr 1fr 1fr;gap:10px}
   .reel{aspect-ratio:9/16;border-radius:14px}
   .reel span{font-size:11px;left:10px;bottom:10px;letter-spacing:.03em}
