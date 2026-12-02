@@ -14,9 +14,22 @@ const svgNS = 'http://www.w3.org/2000/svg';
 const viewAxis = new Vector3(0, 0, 1);
 const rollAxis = new Vector3(1, 0, 0);
 const fullTurn = Math.PI * 2;
+const dockEnd = 0.05;
+const launchEnd = 0.3;
+const diveEnd = 0.55;
 const trailStart = 0.8;
+const phaseEnds = [dockEnd, launchEnd, diveEnd, trailStart];
 const tileRatio = 2.2;
-const maxBackingPixels = 1_400_000;
+const bitmapTileRatio = 1.18;
+const mobileBitmapLimit = 4096;
+const desktopBitmapLimit = 6400;
+const animationTimeConstant = 96;
+const heroScreensPerSecond = 1.2;
+const maxScreensPerSecond = 3.5;
+const snapLagScreens = 0.75;
+const settleEpsilon = 0.05;
+const highlightRange = 60;
+const highlightDuration = 700;
 const revealTravel = 14;
 const goalBar = 0.2;
 const goalBase = 0.78;
@@ -26,12 +39,14 @@ function watchHeroVideo(template) {
   let video;
   let visible = false;
   let active = false;
+  let covered = false;
   const syncPlayback = () => {
-    if (visible && active) video.play().catch(() => {});
+    if (visible && active && !covered && !document.hidden) video.play().catch(() => {});
     else video.pause();
   };
-  return (enabled) => {
+  return (enabled, diveCovered = false) => {
     active = enabled;
+    covered = diveCovered;
     if (!video && active) {
       video = template.content.firstElementChild.cloneNode(true);
       template.before(video);
@@ -39,7 +54,8 @@ function watchHeroVideo(template) {
         visible = entry.isIntersecting;
         syncPlayback();
       });
-      observer.observe(video);
+      observer.observe(template.parentElement);
+      document.addEventListener('visibilitychange', syncPlayback);
     }
     if (video) syncPlayback();
   };
@@ -187,97 +203,269 @@ function drawGoal(goal, box) {
     `M${frontTop(0)}L${back(0, 0)}L${back(1, 0)}M${back(0, 0)}L${back(0, 1)}L${back(1, 1)}M${frontBase(0)}L${back(0, 1)}`);
 }
 
-function ballPose(layout, scroll) {
-  const {width, height, dockX, dockY, pinY, launchDiameter, diveDiameter, radius, entryRoll,
+function ballPose(layout, scroll, progress) {
+  const {width, height, dockX, dockY, pinY, launchDiameter, diveDiameter, radius,
     routeTop, routeLeft, points, goalScroll, settleStart, settleSpan, finishRoll} = layout;
-  const s = scroll / height;
+  const s = progress / height;
   const dockOffset = dockX - width / 2;
-  const firstLane = routeLeft + points[0].point.x - width / 2;
-  if (s <= 0.3) {
-    const launch = ease(s, 0.05, 0.3);
+  if (s <= launchEnd) {
+    const launch = ease(s, dockEnd, launchEnd);
     return {
       x: mix(dockOffset, 0, launch),
       y: (dockY - pinY) * (1 - launch),
       diameter: mix(layout.dockDiameter, launchDiameter, launch),
-      roll: fullTurn * launch,
-      heading: 0,
+      rotation: fullTurn * launch,
     };
   }
-  if (s <= 0.55) {
-    const push = ease(s, 0.3, 0.5) * (1 - 0.04 * ease(s, 0.5, 0.55));
-    return {x: 0, y: 0, diameter: mix(launchDiameter, diveDiameter, push), roll: fullTurn, heading: 0};
+  if (s <= diveEnd) {
+    const push = ease(s, launchEnd, 0.5) * (1 - 0.04 * ease(s, 0.5, diveEnd));
+    return {x: 0, y: 0, diameter: mix(launchDiameter, diveDiameter, push), rotation: 0};
   }
-  if (s < trailStart) {
-    const t = (s - 0.55) / (trailStart - 0.55);
-    const pull = ease(t, 0, 1);
+
+  // The sticky pin follows native scrolling. Sample the lane at its actual
+  // page position, even when the animated roll is still catching up.
+  const routeY = Math.min(scroll, goalScroll) + pinY - routeTop;
+  const laneX = routeLeft + pointAtY(points, routeY).x - width / 2;
+  const handoff = trailStart * height;
+  if (progress < handoff) {
+    const pull = ease(s, diveEnd, trailStart);
     return {
-      x: mix(0, firstLane, pull),
+      x: laneX * pull,
       y: 0,
       diameter: mix(mix(launchDiameter, diveDiameter, 0.96), radius * 2, pull),
-      roll: fullTurn + entryRoll * t ** 2,
-      heading: 0,
+      rotation: 0,
     };
   }
 
-  // The pin's page position moves along the path until it reaches the rail's
-  // bottom. Its sticky containing block takes it the rest of the way.
-  const routeY = Math.min(scroll, goalScroll) + pinY - routeTop;
-  const point = pointAtY(points, routeY);
+  const point = progress === handoff ? points[0] : pointAtY(points, progress + pinY - routeTop);
   return {
-    x: routeLeft + point.x - width / 2,
+    x: laneX,
     y: 0,
     diameter: radius * 2,
-    roll: settleRoll(fullTurn + entryRoll + point.distance / radius, settleStart, settleSpan, finishRoll),
+    rotation: 0,
+    roll: settleRoll(point.distance / radius, settleStart, settleSpan, finishRoll),
     heading: point.heading,
   };
 }
 
+function followScroll(progress, target, elapsed, height) {
+  const gap = target - progress;
+  const distance = Math.abs(gap);
+  if (distance <= settleEpsilon || distance > snapLagScreens * height) return target;
+
+  // Start at the nearest edge of the phase selected by native scrolling.
+  // Adjacent phases share a pose there, including the swap to the rolling canvas.
+  let phaseStart = 0;
+  let phaseEnd = Infinity;
+  for (const end of phaseEnds) {
+    const boundary = end * height;
+    if (target < boundary) {
+      phaseEnd = boundary;
+      break;
+    }
+    phaseStart = boundary;
+  }
+  const phaseProgress = clamp(progress, phaseStart, phaseEnd);
+  if (phaseProgress !== progress) return phaseProgress;
+
+  const speed = mix(heroScreensPerSecond, maxScreensPerSecond, ease(progress / height, trailStart, 1.15));
+  const maxStep = height * speed * elapsed / 1000;
+  const step = gap * -Math.expm1(-elapsed / animationTimeConstant);
+  return progress + clamp(step, -maxStep, maxStep);
+}
+
+function watchPasses(targets) {
+  const buttons = new Map();
+  for (const element of targets) {
+    // Move the visible content, leaving each link or button at its original
+    // hit box. For inline links, keep the existing word breaks.
+    if (element.matches('.btn, button, .reel, .more-link')) {
+      const visual = document.createElement(element.matches('.reel') ? 'div' : 'span');
+      visual.className = 'story-ball-action';
+      visual.append(...element.childNodes);
+      element.append(visual);
+    } else {
+      for (const node of [...element.childNodes]) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        const words = node.textContent.split(/(\s+)/);
+        node.replaceWith(...words.map(word => {
+          if (!word.trim()) return word;
+          const visual = document.createElement('span');
+          visual.className = 'story-ball-word';
+          visual.textContent = word;
+          return visual;
+        }));
+      }
+    }
+    buttons.set(element, {armed: true, alternate: false});
+  }
+  let observer;
+  let viewportHeight;
+  let pinnedY;
+  let previousY;
+
+  function pulse(element, state) {
+    if (!state.armed) return;
+    state.armed = false;
+    state.alternate = !state.alternate;
+    clearTimeout(state.timer);
+    element.classList.toggle('story-ball-nudge-alt', state.alternate);
+    element.classList.add('story-ball-nudge');
+    state.timer = setTimeout(() => element.classList.remove('story-ball-nudge', 'story-ball-nudge-alt'), highlightDuration);
+  }
+
+  function resize(pinY) {
+    const view = window.innerHeight;
+    if (observer && viewportHeight === view && pinnedY === pinY) return;
+    viewportHeight = view;
+    pinnedY = pinY;
+    observer?.disconnect();
+    const band = new IntersectionObserver(entries => {
+      if (observer !== band) return;
+      for (const entry of entries) {
+        const state = buttons.get(entry.target);
+        const nearPin = previousY >= state.top - highlightRange - revealTravel &&
+          previousY <= state.bottom + highlightRange + revealTravel;
+        if (entry.isIntersecting && entry.boundingClientRect.height > 0 && nearPin) pulse(entry.target, state);
+      }
+    }, {rootMargin: `${highlightRange - pinY}px 0px ${pinY + highlightRange - view}px 0px`});
+    observer = band;
+    for (const element of buttons.keys()) band.observe(element);
+  }
+
+  function measure(scroll, layout) {
+    for (const [element, state] of buttons) {
+      const rect = element.getBoundingClientRect();
+      const visible = rect.height > 0 && !element.closest('[hidden], details:not([open])');
+      state.top = visible ? rect.top + scroll : Infinity;
+      state.bottom = visible ? rect.bottom + scroll : Infinity;
+    }
+    previousY = Math.min(scroll, layout.goalScroll) + layout.pinY;
+    resize(layout.pinY);
+  }
+
+  function pass(scroll, layout) {
+    const y = Math.min(scroll, layout.goalScroll) + layout.pinY;
+    if (y === previousY) return;
+    for (const [element, state] of buttons) {
+      const {top, bottom} = state;
+      // The observer handles normal passes. Catch a flick that crossed its
+      // entire band between snapshots using the measured document positions.
+      const skipped = (previousY < top - highlightRange && y > bottom + highlightRange) ||
+        (previousY > bottom + highlightRange && y < top - highlightRange);
+      if (skipped) pulse(element, state);
+      if (y < top - layout.height || y > bottom + layout.height) state.armed = true;
+    }
+    previousY = y;
+  }
+
+  function disconnect() {
+    observer?.disconnect();
+    observer = undefined;
+    for (const [element, state] of buttons) {
+      clearTimeout(state.timer);
+      element.classList.remove('story-ball-nudge', 'story-ball-nudge-alt');
+      state.armed = true;
+    }
+  }
+
+  return {measure, resize, pass, disconnect};
+}
+
 function startStory(elements, context, reducedMotion, setVideoActive) {
-  const {canvas, rail, wrapper, logo, heroCopy, journey, svg, line, goalMarker, stops,
+  const {canvas, bitmap, rail, wrapper, logo, heroCopy, journey, svg, line, goalMarker, stops,
     thresholds, maxViewport, footer, header} = elements;
   const root = document.documentElement;
   const renderer = new WebGLRenderer({canvas, context, alpha: true, antialias: false});
   renderer.setClearColor(0x000000, 0);
-  renderer.autoClear = false;
   renderer.toneMapping = ACESFilmicToneMapping;
   const [maxViewportWidth, maxViewportHeight] = context.getParameter(context.MAX_VIEWPORT_DIMS);
   const maxBufferSize = context.getParameter(context.MAX_RENDERBUFFER_SIZE);
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 20);
+  const camera = new OrthographicCamera(-tileRatio, tileRatio, tileRatio, -tileRatio, 0.1, 20);
   camera.position.z = 10;
   const scene = new Scene();
   const ball = createFootball({
     restPose: new Quaternion().setFromEuler(new Euler(0.33, -0.39, 0.19)),
     anisotropy: Math.max(1, renderer.capabilities.getMaxAnisotropy()),
-    logoPixels: 840,
+    logoPixels: Math.min(mobileBitmapLimit, Math.min(root.clientWidth, thresholds.offsetHeight) * pixelRatio()),
     maxTextureSize: renderer.capabilities.maxTextureSize,
   });
   const {logoFacingPose, logoRadius} = ball.userData;
   const spin = new Quaternion();
   const shadow = createShadow();
   shadow.position.set(0.14, -0.85, -2);
-  shadow.scale.set(2.6, 0.64, 1);
+  shadow.scale.set(2.08, 0.64, 1);
   scene.add(ball, shadow);
   lightFootball(scene);
+
+  // The printed ring uses only part of the ball. Size the capture for its
+  // actual zoom at capped DPR, then release the large WebGL drawing buffer.
+  const divePrintPixels = Math.min(root.clientWidth, thresholds.offsetHeight) * 0.9 * pixelRatio();
+  const bitmapLimit = matchMedia('(pointer: fine)').matches ? desktopBitmapLimit : mobileBitmapLimit;
+  let captureSize = Math.min(bitmapLimit, maxViewportWidth, maxViewportHeight, maxBufferSize,
+    Math.max(1400, Math.ceil(divePrintPixels * bitmapTileRatio / logoRadius)));
+  const capture = bitmap.getContext('2d');
+  if (!capture) {
+    renderer.dispose();
+    return;
+  }
+  const bitmapCamera = new OrthographicCamera(-bitmapTileRatio, bitmapTileRatio,
+    bitmapTileRatio, -bitmapTileRatio, 0.1, 20);
+  bitmapCamera.position.z = camera.position.z;
+  ball.quaternion.copy(logoFacingPose);
+  shadow.material.opacity = 0.93;
+
+  function captureBitmap(size) {
+    try {
+      bitmap.width = bitmap.height = size;
+      renderer.setDrawingBufferSize(size, size, 1);
+      if (context.drawingBufferWidth < size || context.drawingBufferHeight < size) return false;
+      renderer.render(scene, bitmapCamera);
+      capture.drawImage(canvas, 0, 0);
+      const centre = Math.floor(size / 2);
+      return capture.getImageData(centre, centre, 1, 1).data[3] > 0;
+    } catch {
+      return false;
+    }
+  }
+  if (!captureBitmap(captureSize)) {
+    if (captureSize <= mobileBitmapLimit || context.isContextLost() || !captureBitmap(mobileBitmapLimit)) {
+      renderer.dispose();
+      bitmap.width = bitmap.height = canvas.width = canvas.height = 1;
+      return;
+    }
+    captureSize = mobileBitmapLimit;
+  }
+  const bitmapCssSize = captureSize / pixelRatio();
+  bitmap.style.width = bitmap.style.height = `${bitmapCssSize}px`;
+
   const goal = addGoal(svg);
   let layout;
-  let scroll = 0;
+  let progress;
   let frame = 0;
+  let previousTime;
   let enabled = false;
   let contextLost = false;
   let renderFailed = false;
   let previousPose;
-  let backingWidth = 0;
-  let backingHeight = 0;
-  let clearBacking = true;
+  let backingSize = 0;
+  let previousRoll;
+  let previousHeading;
+  let rolling = false;
+  let diveCovered = false;
+  let logoReleased = false;
+  let logoReturned = false;
   let scored = false;
   let inNet = false;
   let revealObserver;
+  const highlights = watchPasses(journey.querySelectorAll('[data-stop] :is(a[href], button, .btn)'));
 
   function measure() {
     if (!enabled) return;
-    scroll = window.scrollY;
+    const scroll = window.scrollY;
     const width = root.clientWidth;
     const height = thresholds.getBoundingClientRect().height;
+    const previousHeight = layout?.height;
     const tallHeight = maxViewport.getBoundingClientRect().height;
     if (!revealObserver || height !== layout?.height) observeReveals(height);
     const pinY = height * 0.48;
@@ -330,46 +518,46 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
     const tail = Math.max(0, goalScroll + tallHeight - footerEnd + 2);
     root.style.setProperty('--story-tail', `${tail}px`);
 
-    const entryRoll = (trailStart - 0.55) * height / (2 * radius);
     const trailAngle = points.at(-1).distance / radius;
-    const unsettledEnd = fullTurn + entryRoll + trailAngle;
     const settleSpan = Math.min(trailAngle, fullTurn);
     const ratio = pixelRatio();
-    const backingRatio = Math.min(ratio, Math.sqrt(maxBackingPixels / (width * tallHeight)),
-      Math.min(maxViewportWidth, maxBufferSize) / width,
-      Math.min(maxViewportHeight, maxBufferSize) / tallHeight);
-    const bufferWidth = Math.max(1, Math.floor(width * backingRatio));
-    const bufferHeight = Math.max(1, Math.floor(tallHeight * backingRatio));
-    if (width !== layout?.width) wrapper.style.width = `${width}px`;
-    if (bufferWidth !== backingWidth || bufferHeight !== backingHeight) {
-      renderer.setDrawingBufferSize(bufferWidth, bufferHeight, 1);
-      backingWidth = bufferWidth;
-      backingHeight = bufferHeight;
-      clearBacking = true;
+    const tileSize = radius * 2 * tileRatio;
+    const nextBackingSize = Math.min(maxViewportWidth, maxViewportHeight, maxBufferSize, Math.ceil(tileSize * ratio));
+    if (width !== layout?.width) rail.style.setProperty('--story-width', `${width}px`);
+    if (radius !== layout?.radius) wrapper.style.setProperty('--story-roll-size', `${tileSize}px`);
+    if (nextBackingSize !== backingSize) {
+      renderer.setDrawingBufferSize(nextBackingSize, nextBackingSize, 1);
+      backingSize = nextBackingSize;
+      previousRoll = undefined;
     }
     layout = {
-      width, height, tallHeight, headerHeight, pinY, ratio, routeTop, routeLeft: route.left, radius,
+      width, height, headerHeight, pinY, ratio, routeTop, routeLeft: route.left, radius,
       dockX: dock.left + dock.width / 2, dockY: dock.top + dock.height / 2,
       dockDiameter: Math.min(dock.width, dock.height),
       launchDiameter: Math.min(width * 0.34, height * 0.56),
       diveDiameter: 0.9 * Math.min(width, height) / logoRadius,
-      goalScroll, points, entryRoll,
-      settleStart: unsettledEnd - settleSpan,
+      goalScroll, points,
+      settleStart: trailAngle - settleSpan,
       settleSpan,
-      finishRoll: Math.round(unsettledEnd / Math.PI) * Math.PI,
+      finishRoll: Math.round(trailAngle / Math.PI) * Math.PI,
     };
-    previousPose = undefined;
-    updateGoal();
+    if (progress !== undefined) {
+      if (height !== previousHeight && progress <= trailStart * previousHeight) {
+        progress *= height / previousHeight;
+      }
+      progress = Math.min(progress, goalScroll);
+    }
+    highlights.measure(scroll, layout);
     queueDraw();
   }
 
-  function updateGoal() {
+  function updateGoal(scroll) {
     const reached = scroll >= layout.goalScroll - 0.5;
     if (inNet !== reached) {
       inNet = reached;
       root.classList.toggle('story-in-net', inNet);
     }
-    if (reached && !scored) {
+    if (reached && !scored && progress >= layout.goalScroll - 0.5) {
       scored = true;
       root.classList.add('story-scored');
     } else if (scored && scroll <= layout.goalScroll - layout.height) {
@@ -378,62 +566,76 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
     }
   }
 
-  function draw() {
+  function updateHero(s) {
+    const released = s > dockEnd;
+    const returned = s >= 0.12;
+    const covered = s > launchEnd && s < diveEnd;
+    if (released !== logoReleased) {
+      logoReleased = released;
+      root.classList.toggle('story-logo-released', released);
+    }
+    if (returned !== logoReturned) {
+      logoReturned = returned;
+      root.classList.toggle('story-logo-returned', returned);
+    }
+    if (covered !== diveCovered) {
+      diveCovered = covered;
+      root.classList.toggle('story-dive-covered', covered);
+      setVideoActive(true, covered);
+    }
+  }
+
+  function draw(now) {
     frame = 0;
     if (!enabled || !layout) return;
-    const pose = ballPose(layout, scroll);
-    const {x, y, diameter, roll, heading} = pose;
-    const moved = !previousPose || x !== previousPose.x || y !== previousPose.y || diameter !== previousPose.diameter;
-    if (!moved && roll === previousPose.roll && heading === previousPose.heading) return;
 
+    // Scroll is sampled throughout momentum and while the animation catches up.
+    // All viewport, element and path geometry comes from measure().
+    const scroll = Math.max(0, window.scrollY);
+    const target = Math.min(scroll, layout.goalScroll);
+    const elapsed = previousTime === undefined ? 1000 / 60 : clamp(now - previousTime, 0, 50);
+    progress = followScroll(progress ?? target, target, elapsed, layout.height);
+    const isRolling = scroll >= trailStart * layout.height;
+    const {x, y, diameter, rotation, roll, heading} = ballPose(layout, scroll, progress);
+    const scale = isRolling ? 1 : diameter * bitmapTileRatio / bitmapCssSize;
     try {
-      // Clear the last occupied tile before moving the scissor to its new
-      // position. Only a new backing buffer needs a full clear.
-      if (clearBacking) renderer.setScissorTest(false);
-      renderer.clear(true, true, false);
-      if (clearBacking) {
-        renderer.setScissorTest(true);
-        clearBacking = false;
+      if (isRolling && (!rolling || roll !== previousRoll || heading !== previousHeading)) {
+        ball.quaternion.setFromAxisAngle(viewAxis, heading)
+          .multiply(spin.setFromAxisAngle(rollAxis, roll))
+          .multiply(logoFacingPose);
+        renderer.render(scene, camera);
+        previousRoll = roll;
+        previousHeading = heading;
       }
-      if (moved) {
-        const centerX = layout.width / 2 + x;
-        const centerY = layout.pinY + y;
-        const unitsPerPixel = 2 / diameter;
-        // Keep scale and position in WebGL. Changing the DOM transform can
-        // invalidate the page's scrollable overflow even on a promoted layer.
-        camera.left = -centerX * unitsPerPixel;
-        camera.right = (layout.width - centerX) * unitsPerPixel;
-        camera.top = centerY * unitsPerPixel;
-        camera.bottom = (centerY - layout.tallHeight) * unitsPerPixel;
-        camera.updateProjectionMatrix();
-        const halfTile = diameter * tileRatio / 2;
-        const scaleX = backingWidth / layout.width;
-        const scaleY = backingHeight / layout.tallHeight;
-        const left = Math.max(0, Math.floor((centerX - halfTile) * scaleX));
-        const right = Math.min(backingWidth, Math.ceil((centerX + halfTile) * scaleX));
-        const bottom = Math.max(0, Math.floor((layout.tallHeight - centerY - halfTile) * scaleY));
-        const top = Math.min(backingHeight, Math.ceil((layout.tallHeight - centerY + halfTile) * scaleY));
-        renderer.setScissor(left, bottom, right - left, top - bottom);
-        shadow.material.opacity = 0.93 * (1 - ease(diameter, layout.width * 0.44, layout.width * 0.92));
+      if (isRolling !== rolling) {
+        rolling = isRolling;
+        wrapper.classList.toggle('story-rolling', rolling);
       }
-      ball.quaternion.setFromAxisAngle(viewAxis, heading)
-        .multiply(spin.setFromAxisAngle(rollAxis, roll))
-        .multiply(logoFacingPose);
-      renderer.render(scene, camera);
-      previousPose = pose;
+      if (!previousPose || x !== previousPose.x || y !== previousPose.y ||
+          scale !== previousPose.scale || rotation !== previousPose.rotation) {
+        wrapper.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale}) rotateZ(${rotation}rad)`;
+        previousPose = {x, y, scale, rotation};
+      }
+      updateHero(scroll / layout.height);
+      updateGoal(scroll);
     } catch {
       renderFailed = true;
       toggle();
     }
+    if (progress !== target) {
+      previousTime = now;
+      queueDraw();
+    } else {
+      previousTime = undefined;
+    }
   }
 
   function queueDraw() {
-    if (enabled && !frame) frame = requestAnimationFrame(draw);
+    if (enabled && !frame && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
   function onScroll() {
-    scroll = window.scrollY;
-    if (enabled && layout) updateGoal();
+    if (enabled && layout) highlights.pass(Math.max(0, window.scrollY), layout);
     queueDraw();
   }
 
@@ -441,6 +643,15 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
     // CSS sizes are observed separately. A browser toolbar can dispatch
     // resize without changing those sizes or the device pixel ratio.
     if (layout && layout.ratio !== pixelRatio()) measure();
+    else if (layout) highlights.resize(layout.pinY);
+    queueDraw();
+  }
+
+  function syncScrollPosition() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    previousTime = progress = undefined;
+    measure();
   }
 
   const thresholdNodes = thresholds.querySelectorAll('[data-story-threshold]');
@@ -477,26 +688,41 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
       measure();
       // Paint a valid dock or restored scroll pose before revealing the rail.
       cancelAnimationFrame(frame);
-      draw();
+      draw(performance.now());
     } else {
       thresholdObserver.disconnect();
       revealObserver?.disconnect();
       revealObserver = undefined;
       resizeObserver.disconnect();
+      highlights.disconnect();
       cancelAnimationFrame(frame);
       frame = 0;
+      previousTime = previousPose = progress = undefined;
       layout = undefined;
       root.style.removeProperty('--story-nav-height');
       root.style.removeProperty('--story-tail');
-      root.classList.remove('story-scored', 'story-in-net');
-      scored = false;
-      inNet = false;
+      root.classList.remove('story-scored', 'story-in-net', 'story-dive-covered',
+        'story-logo-released', 'story-logo-returned');
+      scored = inNet = diveCovered = logoReleased = logoReturned = false;
     }
   }
 
   window.addEventListener('scroll', onScroll, {passive: true});
+  window.addEventListener('touchmove', queueDraw, {passive: true});
+  window.addEventListener('wheel', queueDraw, {passive: true});
   window.addEventListener('resize', onResize, {passive: true});
-  window.addEventListener('pageshow', measure);
+  window.addEventListener('load', syncScrollPosition, {once: true});
+  window.addEventListener('pageshow', syncScrollPosition);
+  if ('onscrollend' in document) document.addEventListener('scrollend', onScroll, {passive: true});
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      previousTime = undefined;
+    } else {
+      onScroll();
+    }
+  });
   heroCopy.addEventListener('focusin', event => {
     root.classList.toggle('story-copy-focused', event.target.matches(':focus-visible'));
   });
@@ -511,7 +737,7 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
   });
   canvas.addEventListener('webglcontextrestored', () => {
     contextLost = false;
-    backingWidth = backingHeight = 0;
+    backingSize = 0;
     toggle();
   });
   toggle();
@@ -519,6 +745,7 @@ function startStory(elements, context, reducedMotion, setVideoActive) {
 
 const elements = {
   canvas: document.getElementById('story-ball'),
+  bitmap: document.getElementById('story-ball-bitmap'),
   rail: document.querySelector('.ball-rail'),
   wrapper: document.querySelector('.ball-wrapper'),
   logo: document.querySelector('.story-logo'),

@@ -56,15 +56,16 @@
 </div></header>
 <div class="ball-rail" aria-hidden="true">
   <div class="ball-pin">
-    <div class="ball-wrapper">
-      <canvas id="story-ball" aria-hidden="true"></canvas>
+    <div class="ball-layer">
+      <div class="ball-wrapper">
+        <canvas id="story-ball-bitmap" aria-hidden="true"></canvas>
+        <canvas id="story-ball" aria-hidden="true"></canvas>
+      </div>
     </div>
   </div>
 </div>
 <div class="story-thresholds" aria-hidden="true">
   <span class="story-max-viewport"></span>
-  <span data-story-threshold="logo-released"></span>
-  <span data-story-threshold="logo-returned"></span>
   <span data-story-threshold="copy-fading"></span>
   <span data-story-threshold="copy-faded"></span>
   <span data-story-threshold="hero-cleared"></span>
