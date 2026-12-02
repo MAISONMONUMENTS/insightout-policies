@@ -15,7 +15,6 @@ const viewAxis = new Vector3(0, 0, 1);
 const rollAxis = new Vector3(1, 0, 0);
 const cameraRestZ = 1400;
 const diveEnd = 0.66;
-const visibleHandoffSpan = 8;
 const revealTravel = 14;
 const goalBar = 0.2;
 const goalBase = 0.78;
@@ -309,6 +308,7 @@ function startStory(elements, [heroContext, journeyContext], reducedMotion) {
     stage.style.setProperty('--story-nav-clearance', `${navClearance}px`);
     stage.style.setProperty('--story-entry-bleed', `${entryBleed}px`);
     journey.style.setProperty('--story-entry-bleed', `${entryBleed}px`);
+    journey.style.setProperty('--story-anchor-top', `${height}px`);
     // Fill the available width or height while keeping the ring in view.
     const diveY = (height + (phone ? -overlay : overlay)) / 2;
     const closeDiameter = Math.min(width, Math.max(1, height - overlay));
@@ -411,7 +411,6 @@ function startStory(elements, [heroContext, journeyContext], reducedMotion) {
     let x;
     let y;
     const inHero = scroll < heroEnd;
-    const inHandoff = Math.abs(scroll - heroEnd) <= runupSpan;
     const boundary = routeTop - scroll;
     // Match CSS sticky positioning without reading layout on a scroll frame.
     const stageTop = Math.min(Math.max(0, heroStart - scroll), boundary - stageHeight);
@@ -472,8 +471,8 @@ function startStory(elements, [heroContext, journeyContext], reducedMotion) {
     const localX = x - stageLeft;
     const localY = y - stageTop;
     const overlapsCopy = ballOverlapsCopy(localX, localY, size, heroCopyBox);
-    const splitHandoff = inHandoff && Math.abs(scroll - heroEnd) <= visibleHandoffSpan &&
-      Math.abs(stageTop + stageHeight - boundary) < 0.5 && Math.abs(y - boundary) < size &&
+    const splitHandoff = scroll >= heroEnd - runupSpan && boundary > 0 &&
+      Math.abs(stageTop + stageHeight - boundary) < 0.5 &&
       !(heroFocused && overlapsCopy) && surfaces.every(surface => !surface.context.isContextLost());
     // The parked pixels can only make a second ball while their section is
     // also in view. On desktop the opaque header covers the top clearance.
@@ -484,13 +483,17 @@ function startStory(elements, [heroContext, journeyContext], reducedMotion) {
     try {
       setBallPose(size, zoom, heading, roll, width);
       if (inHero || splitHandoff) {
-        const tile = cropHeroBall(localX, localY - navClearance, size, stageWidth,
-          stageHeight + entryBleed - navClearance);
+        const tile = splitHandoff
+          ? cropHeroBall(localX, y, size, stageWidth, viewportHeight)
+          : cropHeroBall(localX, localY - navClearance, size, stageWidth,
+            stageHeight + entryBleed - navClearance);
+        if (splitHandoff) tile.top -= Math.max(0, stageTop + navClearance);
         heroCanvas.toggleAttribute('data-copy-overlap', overlapsCopy);
         renderBall(heroSurface, tile, heroSize, ratio, zoom, cameraZ);
       }
       if (!inHero || splitHandoff) {
-        const tile = squareTile(x - routeLeft, y - boundary, journeySize);
+        const anchorTop = splitHandoff ? Math.max(height, boundary) : boundary;
+        const tile = squareTile(x - routeLeft, y - anchorTop, journeySize);
         renderBall(journeySurface, tile, journeySize, ratio, zoom, cameraZ);
       }
       if (!inHero && !splitHandoff) {
@@ -510,8 +513,8 @@ function startStory(elements, [heroContext, journeyContext], reducedMotion) {
     const incoming = inHero ? heroSurface : journeySurface;
     if (incoming.context.isContextLost()) return;
 
-    // Let the active canvas paint before masking the parked copy. At the seam
-    // both canvases paint, clipped to their sides of the same ball.
+    // During the handoff both sticky anchors keep the matching poses in view
+    // while the section boundary moves, even before the next scroll frame.
     heroCanvas.toggleAttribute('data-handoff-hidden', hideParkedHero);
     journeyCanvas.toggleAttribute('data-handoff-hidden', hideParkedJourney);
     root.classList.toggle('story-handoff-overlap', splitHandoff);

@@ -291,10 +291,13 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
   z-index: 1;
   clip-path: inset(calc(-1 * var(--story-entry-bleed, 0px)) 0 0);
 }
-.story-enabled.story-handoff-overlap #story-hero-ball {
-  clip-path: inset(0 0 var(--story-entry-bleed, 0px));
+.story-enabled.story-handoff-overlap :is(#story-hero, #journey) { clip-path: inset(0); }
+.story-enabled.story-handoff-overlap #story-hero-ball { overflow: visible; }
+.story-enabled.story-handoff-overlap .story-ball-anchor {
+  position: sticky;
+  top: var(--story-anchor-top, 0px);
+  z-index: 1;
 }
-.story-enabled.story-handoff-overlap #journey { clip-path: inset(0); }
 #story-route {
   display: none;
   position: absolute;
