@@ -1119,6 +1119,10 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
   width: 100%;
   height: 12px;
   background: #080b09;
-  z-index: 999;
+  z-index: 24;
   pointer-events: none;
+}
+/* iPhone/iPad only: keep the logo and ball clear of the 12px tint strip. */
+@supports (-webkit-touch-callout: none) {
+  .nav { padding-top: max(env(safe-area-inset-top, 0px), 12px); }
 }
