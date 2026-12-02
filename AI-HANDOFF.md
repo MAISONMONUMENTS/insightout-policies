@@ -56,3 +56,10 @@
 - Angel-approved edits now live: special hours closed 24/25/31 Dec 2026 + 1 Jan 2027 (24/31 were pending at 12:40), opening date January 2021, TikTok + YouTube social links, first post (text only + Sign up -> /#signup). Score now ~75.
 - Not done: Facebook link (Angel: "later"; real page https://www.facebook.com/profile.php?id=61576817632804 - NOT the Colorado "Insight Soccer Training" page), attributes, products (need photo upload; helper file_upload is blocked by the auto-mode classifier), MLK day hours.
 - Reviews: 0. Parent review message approved; Angel/Leang send it. Both g.page review links (...EBM on the site, ...ECE in GBP) open the same review dialog.
+
+## 2026-12-02 (afternoon) - GBP attributes + TikTok follow/DM push (Claude Code + Chrome helper)
+- GBP: attributes Latino-owned + LGBTQ+ friendly live (Leang confirmed); holidays closed 24/25/31 Dec + 1 Jan live; MLK normal hours. Score ~78/100. Facebook link deferred by Angel.
+- YouTube @insightoutfc: Shorts scheduled daily to Dec 11; Dec 7 one has an "Other notices" flag; "How to Train Like a Striker" blocked in some territories by a claim (19 Nov).
+- TikTok @insight.out.train: 8 followers, 0 comments; 14 posts scheduled daily 4 PM to Dec 15 (scheduled captions cannot be edited). Bio now "⚽ Soccer training | South Florida / DM "TRAIN" to book / IG: @insightout.fc". Last 5 published captions got question + follow + DM lines (no views lost; 1 edit/day, 7-day window). DMs: TikTok only offers Requests/Don't receive - Leang must check message requests.
+- Helper needed Angel to switch it out of auto mode (Shift+Tab) for publish actions; he approves in its window.
+- Daily pinned-question comments: session-only cron in the website chat (16:07 Dec 2, ~16:40 Dec 3-15) messages the helper; dies if that chat closes.
