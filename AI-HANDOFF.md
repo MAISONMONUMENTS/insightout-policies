@@ -33,3 +33,9 @@
 - Bug Angel found: the ball "broke" on fast scrolling. Cause: full-screen fixed WebGL canvas positioned from scrollY on the main thread lagged compositor scrolling. Fix: two small canvases inside the page (hero sticky stage + #journey), both kept painted.
 - Verified live: fast-flick screencasts (CPU 1x/2x/4x, 390 and 1440 wide), 8 pages x 4 widths, form, reduced motion, logo frames.
 - Open: a single blank frame (1/60 s) can remain when an upward flick starts exactly at the hero hand-off point - follow-up. Coach photo + real parent reviews still TODO. Real-iPhone check by Angel.
+
+## 2026-12-02 - smooth ball + highlight reel (Claude Code, Astra built)
+- Live via PR #8 (merged 2 Dec): Fable's sticky-rail ball (logo in header -> dive -> trail -> GOAL), ball keeps its own pace, snaps on big jumps, reverses cleanly; buttons nudge + glow both directions.
+- Highlight reel: featured "15 Minute Ball Mastery Session" (218K+ views, 6K+ saves, from Angel's IG screenshots in docs/evidence) + 4 reels (8.9K+ IG, 7.3K+ YT, 7.1K+ YT, TikTok cone challenge no badge). Muted autoplay at the ball or 60% visible, max 2 playing, tap to play/pause, reduced motion = tap only. Proof line now "218K+ views on one session".
+- Verified locally and live: 8 pages x 360/390/768/1440 ok, no sideways scroll, 0 console errors, nudges 10 down/10 up, phone swipe row plays each card. Physical iPhone not tested by us.
+- Next: mindset site at /mindset waits on Leang's details (format, who it's for, price). Optional ideas not picked: drill library, package quiz.
