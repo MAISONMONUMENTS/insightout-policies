@@ -19,3 +19,11 @@
 - Models: Opus planned/checked; Astra (Codex on PC) failed - its Windows sandbox times out over SSH, wrote nothing; coder agent (Sonnet, Mac) built; code-reviewer agent reviewed (approve, all findings fixed).
 - Checked: 8 pages x 390/768/1440 no sideways scroll, 0 broken images, 0 console errors; form tests; prices identical. Side-by-side shots on the Mac: ~/Desktop/insightout-redesign/.
 - Open: coach photo + real parent reviews (HTML TODO comments only); test the form on a real iPhone/Android; merge PR #3 only after Angel's yes, then check / and /sessions.html return 200.
+
+## 2026-12-01 (night) - Claude Code (Mac), Astra built
+- Published earlier tonight: PR #3 (first redesign) merged after Angel's yes; live checks passed on all 8 pages.
+- Angel asked for an Astra rebuild with a scroll-driven soccer ball (reference: an Instagram reel of a logistics site; frames kept out of the repo) and his brother's logo on the ball.
+- Branch web/astra-scroll, draft PR (see GitHub): 3D ball (local three.js 0.180) spins in the hero, camera dives in, then it rolls along a pitch line through the sections and ends in the goal at the sign-up form; scrolling up reverses it. Logo printed on two panels. Reduced-motion/no-WebGL fall back to a still ball.
+- Models: Astra (Codex on the Mac) built in 4 rounds; its sandbox can't open a browser, so Claude ran all browser checks and commits. code-reviewer approved (no invented facts, prices/form unchanged); its fixes applied.
+- Checked: 8 pages x 360/390/768/1440 - no sideways scroll, 0 broken images, 0 console errors, 0 outside requests; form tested; Most popular badge back.
+- Open: real-phone check of scroll smoothness; coach photo + real parent reviews still TODO. Merge only after Angel's yes, then check / and /sessions.html return 200.

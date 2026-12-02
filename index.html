@@ -13,6 +13,7 @@
 <meta property="og:image" content="https://insightoutfc.com/media/hero.jpg">
 <meta property="og:url" content="https://insightoutfc.com/">
 <meta name="theme-color" content="#080b09">
+<script>document.documentElement.classList.add('js');</script>
 <link rel="stylesheet" href="assets/site.css">
 <script type="application/ld+json">
 {
@@ -46,7 +47,7 @@
 }
 </script>
 </head>
-<body>
+<body class="home-page">
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav"><div class="wrap">
   <a class="brand" href="index.html"><img src="media/logo.png" alt="Insight Out logo" width="32" height="32"> INSIGHT OUT</a>
@@ -54,39 +55,55 @@
   <a class="btn sm" href="#signup">Sign up</a>
 </div></header>
 <main id="main">
-<div class="hero">
-  <div class="hero-media"><video autoplay muted loop playsinline preload="metadata" poster="media/hero.jpg" aria-hidden="true" tabindex="-1"><source src="media/hero.mp4" type="video/mp4"></video></div>
-  <div class="veil"></div>
-  <div class="wrap">
-    <p class="kicker">Soccer training &middot; Palm Beach to Broward</p>
-    <h1 class="cond">Reps make<br>the difference<span class="acc">.</span></h1>
-    <p class="sub">Private and small-group soccer training for players from U6 to college. Sharper first touch, calmer finishing, faster feet &mdash; coached in person, filmed, and tracked.</p>
-    <div class="cta">
-      <a class="btn" href="#signup">Sign up for training</a>
-      <a class="btn ghost" href="sessions.html#packages">See packages</a>
+<div id="story-hero">
+  <div class="hero story-stage" data-hero-stage>
+    <div class="hero-media">
+      <video autoplay muted loop playsinline preload="metadata" poster="media/hero.jpg" aria-hidden="true" tabindex="-1"><source src="media/hero.mp4" type="video/mp4"></video>
+    </div>
+    <div class="veil"></div>
+    <div class="wrap hero-layout">
+      <div class="hero-copy" data-hero-copy>
+        <p class="kicker">Soccer training &middot; Palm Beach to Broward</p>
+        <h1 class="cond">Reps make<br>the difference<span class="acc">.</span></h1>
+        <p class="sub">Private and small-group soccer training for players from U6 to college. Sharper first touch, calmer finishing, faster feet &mdash; coached in person, filmed, and tracked.</p>
+        <div class="cta">
+          <a class="btn" href="#signup">Sign up for training</a>
+          <a class="btn ghost" href="sessions.html#packages">See packages</a>
+        </div>
+        <a class="story-cue" href="#how"><span aria-hidden="true">&darr;</span> How it works</a>
+      </div>
+      <div class="ball-home" data-ball-home aria-hidden="true"></div>
     </div>
   </div>
 </div>
 
-<div class="proof"><div class="wrap"><ul>
-  <li><b>8+ years</b><span>Training players</span></li>
-  <li><b>U6 to college</b><span>Players trained</span></li>
-  <li><b>Palm Beach to Broward</b><span>South Florida</span></li>
-  <li><b>Filmed &amp; tracked</b><span>Every session</span></li>
-</ul></div></div>
-
-<section id="how"><div class="wrap">
-  <div class="sec-head"><p class="kicker">How it works</p><h2 class="cond">Three steps. No guesswork.</h2></div>
+<div id="journey">
+  <svg id="story-route" aria-hidden="true" focusable="false">
+    <use class="pitch-edge" href="#pitch-line"></use>
+    <path id="pitch-line"></path>
+  </svg>
+<section id="how" class="story-stop story-light" data-stop aria-labelledby="how-h">
+  <div class="story-lane" data-lane aria-hidden="true"></div>
+  <div class="wrap story-content" data-reveal>
+  <ul class="proof-row">
+    <li>8+ years training players</li>
+    <li>U6 to college</li>
+    <li>Palm Beach to Broward</li>
+    <li>Filmed and tracked</li>
+  </ul>
+  <div class="sec-head"><h2 class="cond" id="how-h">How it works</h2></div>
   <ol class="steps3">
     <li><h3 class="cond">Send the form</h3><p>The player&rsquo;s age, position and the one thing that has to improve.</p></li>
     <li><h3 class="cond">Coach Leang texts back</h3><p>A time for the first session, the same day.</p></li>
-    <li><h3 class="cond">Train</h3><p>Every session is coached live, filmed and tracked, so progress is visible, not vibes.</p></li>
+    <li><h3 class="cond">Train</h3><p>Every session is coached live, filmed and tracked.</p></li>
   </ol>
 </div></section>
 
-<section id="packages" style="padding-top:0"><div class="wrap">
-  <div class="sec-head"><p class="kicker">Private packages</p><h2 class="cond">Pick your grind</h2>
-  <p class="lead">Straight prices, real coaching. Every private session is 60 minutes.</p></div>
+<section id="packages" class="story-stop lane-left" data-stop aria-labelledby="packages-h">
+  <div class="story-lane" data-lane aria-hidden="true"></div>
+  <div class="wrap story-content" data-reveal>
+  <div class="sec-head"><h2 class="cond" id="packages-h">Private packages</h2>
+  <p class="lead">Every private session is 60 minutes.</p></div>
   <div class="packages">
     <div class="pack">
       <h3 class="cond">Pro Touch</h3>
@@ -114,31 +131,25 @@
   <div class="cta"><a class="btn" href="sessions.html#packages">See all packages</a></div>
 </div></section>
 
-<section id="coach" style="padding-top:0"><div class="wrap">
+<section id="coach" class="story-stop story-light" data-stop aria-labelledby="coach-h">
+  <div class="story-lane" data-lane aria-hidden="true"></div>
+  <div class="wrap story-content" data-reveal>
   <!-- TODO(angel): coach photo -->
   <!-- TODO(angel): reviews / testimonials -->
-  <div class="coach">
-    <div class="coach-card">
-      <img class="mark" src="media/logo.png" alt="Insight Out logo" width="96" height="96" loading="lazy">
-      <p class="nm cond">Coached live.<br>Filmed.<br>Tracked.</p>
-      <p class="role">60&#8242; private &middot; 75&#8242; group</p>
-    </div>
-    <div class="coach-body">
-      <p class="kicker">Meet the coach</p>
-      <h2 class="cond">Coach Leang Valenzuela</h2>
-      <p class="lead">Coach Leang Valenzuela played in the 4th and 5th divisions in Spain and Germany, and has spent 8+ years training players, from U6 to college.</p>
-      <div class="cols">
-        <div class="card"><h3>How he coaches</h3><p>Upbeat and supportive, he gives players confidence on the field and in themselves, in a positive environment where they can express themselves.</p></div>
-        <div class="card"><h3>The standard</h3><p>On time. Full effort. Respect for the ball and the teammates. That&rsquo;s the culture, from the first touch of the warm-up.</p></div>
-      </div>
-      <p><a class="more-link" href="about.html">More about Insight Out &rarr;</a></p>
-    </div>
+  <div class="coach-body">
+    <p class="kicker">Meet the coach</p>
+    <h2 class="cond" id="coach-h">Coach Leang<br>Valenzuela</h2>
+    <p class="lead">Coach Leang played in the 4th and 5th divisions in Spain and Germany and has spent 8+ years training players, from U6 to college.</p>
+    <p class="lead">His upbeat and supportive approach helps players build confidence, from the fundamentals to the complex parts of the game.</p>
+    <p><a class="more-link" href="about.html">More about Insight Out &rarr;</a></p>
   </div>
 </div></section>
 
-<section id="reels" style="padding-top:0"><div class="wrap">
-  <div class="sec-head"><p class="kicker">Real training</p><h2 class="cond">The reels don&rsquo;t lie</h2>
-  <p class="lead">Daily drills from real sessions &mdash; watch, save, try them.</p></div>
+<section id="reels" class="story-stop lane-left" data-stop aria-labelledby="reels-h">
+  <div class="story-lane" data-lane aria-hidden="true"></div>
+  <div class="wrap story-content" data-reveal>
+  <div class="sec-head"><h2 class="cond" id="reels-h">Real training reels</h2>
+  <p class="lead">25 reels. 1.7K+ views on one drill.</p></div>
   <div class="reels">
     <a class="reel" href="https://www.instagram.com/insightout.fc"><img src="media/thumb-1.jpg" alt="Close-up of a player&rsquo;s feet working a soccer ball beside a yellow training pole" width="640" height="1138" loading="lazy"><span>Instagram</span></a>
     <a class="reel" href="https://www.tiktok.com/@insight.out.train"><img src="media/thumb-2.jpg" alt="Player standing over a soccer ball on a training field under a cloudy sky" width="640" height="1138" loading="lazy"><span>TikTok</span></a>
@@ -146,8 +157,10 @@
   </div>
 </div></section>
 
-<section id="faq" style="padding-top:0"><div class="wrap">
-  <div class="sec-head"><p class="kicker">Questions</p><h2 class="cond">Good to know</h2></div>
+<section id="faq" class="story-stop story-light" data-stop aria-labelledby="faq-h">
+  <div class="story-lane" data-lane aria-hidden="true"></div>
+  <div class="wrap story-content" data-reveal>
+  <div class="sec-head"><h2 class="cond" id="faq-h">Training FAQ</h2></div>
   <div class="faq">
     <details><summary>How long is a session?</summary><div class="ans"><p>Private sessions are 60 minutes. Group sessions are 75 minutes.</p></div></details>
     <details><summary>What ages do you train?</summary><div class="ans"><p>Players from U6 to college, from the fundamentals to the complex parts of the game.</p></div></details>
@@ -158,17 +171,14 @@
   </div>
 </div></section>
 
-<section id="signup" aria-labelledby="signup-h"><div class="wrap">
+<section id="signup" class="story-stop" data-stop aria-labelledby="signup-h">
+  <div class="story-lane" data-lane aria-hidden="true"></div>
+  <div class="wrap story-content" data-reveal>
   <div class="signup-wrap">
     <div class="signup-intro">
-      <p class="kicker">Start here</p>
       <h2 id="signup-h" class="cond">Sign up for training</h2>
       <p class="lead">Tell Coach Leang the player’s age, position and the one thing that has to improve. You get a time back the same day.</p>
-      <ul>
-        <li>A short form: age, position and the one thing to improve</li>
-        <li>Your text or WhatsApp app opens with the message ready to send</li>
-        <li>Every session is coached live, filmed and tracked</li>
-      </ul>
+      <p class="lead">Send the details by text or WhatsApp from your own device.</p>
     </div>
     <div>
       <div class="formcard">
@@ -236,8 +246,10 @@
       </div>
     </div>
   </div>
-</div></section>
-
+</div>
+  <div class="story-goal" data-goal aria-hidden="true"></div>
+</section>
+</div>
 </main>
 <footer><div class="wrap">
   <div class="foot">
@@ -246,14 +258,14 @@
       <p>Private and small-group soccer training from Palm Beach to Broward County.</p>
       <p><a href="tel:+15616391645">561-639-1645</a></p>
     </div>
-    <div>
-      <h4>Explore</h4>
+    <nav aria-label="Explore">
+      <p class="foot-label">Explore</p>
       <ul><li><a href="index.html">Home</a></li><li><a href="sessions.html">Training</a></li><li><a href="prices.html">Prices</a></li><li><a href="about.html">About</a></li><li><a href="contact.html">Contact</a></li></ul>
-    </div>
-    <div>
-      <h4>Follow</h4>
-      <ul><li><a href="https://www.instagram.com/insightout.fc">Instagram</a></li><li><a href="https://www.tiktok.com/@insight.out.train">TikTok</a></li><li><a href="https://www.youtube.com/@insightoutfc">YouTube</a></li><li><a href="terms.html">Terms</a></li><li><a href="privacy.html">Privacy</a></li></ul>
-    </div>
+    </nav>
+    <nav aria-label="Follow">
+      <p class="foot-label">Follow</p>
+      <ul><li><a href="https://www.instagram.com/insightout.fc">Instagram</a></li><li><a href="https://www.tiktok.com/@insight.out.train">TikTok</a></li><li><a href="https://www.youtube.com/@insightoutfc">YouTube</a></li><li><a href="links.html">All links</a></li><li><a href="terms.html">Terms</a></li><li><a href="privacy.html">Privacy</a></li></ul>
+    </nav>
   </div>
   <p class="copy">&copy; 2026 Insight Out &middot; Soccer Training</p>
 </div></footer>
@@ -262,5 +274,7 @@
   <a class="btn ghost" href="tel:+15616391645">Call</a>
 </div>
 <script src="assets/signup.js" defer></script>
+<canvas id="story-canvas" aria-hidden="true"></canvas>
+<script type="module" src="assets/journey.js"></script>
 </body>
 </html>
