@@ -218,30 +218,82 @@ h1 + :is(.sub, .lead), h2 + .lead { margin-top: 20px; }
 }
 .story-cue:hover { text-decoration: underline; }
 .story-cue span { color: var(--green); font-size: 1.22rem; }
-.ball-home {
-  width: min(100%, 55svh, 520px);
-  aspect-ratio: 1;
-  justify-self: center;
-  filter: drop-shadow(0 20px 35px #010502b3);
+.home-page { position: relative; }
+html:has(.home-page), .home-page { overflow-x: clip; }
+.home-page .nav .story-logo { width: 40px; height: 40px; }
+.story-enabled .home-page {
+  --story-track-height: 180svh;
+  --story-stage-min: 620px;
 }
-html.js .ball-home { background: none; }
-html.js.story-fallback .ball-home,
-html:not(.js) .ball-home { background: url("football.png") center/contain no-repeat; }
-.story-enabled .story-stage { position: sticky; top: 0; overflow: visible; }
-.story-enabled .story-stage.story-stage-active { z-index: 2; }
-@media (min-width: 761px) {
-  /* Keep the sticky header opaque as the hero stage scrolls away beneath it. */
-  .story-enabled .nav { background-color: #080b09; }
+.story-enabled .home-page .nav { position: sticky; background-color: var(--bg); }
+.story-enabled .story-stage { position: sticky; top: 0; }
+.story-enabled #story-hero {
+  height: calc(var(--story-track-height) - var(--story-nav-height, 0px));
+  min-height: var(--story-stage-min);
 }
-.story-enabled #story-hero { min-height: 200svh; }
-.story-enabled [data-hero-copy] {
-  position: relative;
-  z-index: 2;
-  opacity: var(--hero-opacity, 1);
-  transform: translateY(var(--hero-shift, 0px));
+.home-page::after { content: ""; display: block; height: var(--story-tail, 0px); }
+.story-stage .hero-media {
+  --video-position: 52%;
+  container-type: inline-size;
+  overflow: clip;
 }
-.story-enabled [data-hero-copy]:has(:focus-visible) { opacity: 1; transform: none; }
-.story-stage:has([data-hero-copy] :focus-visible) .story-ball[data-copy-overlap] { visibility: hidden; }
+.story-stage .hero-media video { display: block; object-position: 55% var(--video-position); }
+.story-stage .hero-media::after, .story-stage .veil::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+.story-stage .hero-media::after {
+  background: linear-gradient(to bottom, transparent 51%, var(--bg) 66%);
+}
+@supports (width: 1cqw) {
+  .story-stage .hero-media::after {
+    /* The permanent gradient follows the portrait video's cover crop. */
+    top: var(--video-position);
+    bottom: auto;
+    height: max(100%, calc(100cqw * 16 / 9));
+    transform: translateY(calc(-1 * var(--video-position)));
+    background: linear-gradient(to bottom, transparent 55%, var(--bg) 67%);
+  }
+}
+.story-stage .veil::after { background: #080b09e6; opacity: 0; transition: opacity .22s ease; }
+.story-enabled.story-copy-faded .story-stage .veil::after { opacity: 1; transition: none; }
+.story-thresholds {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1px;
+  height: 100svh;
+  visibility: hidden;
+  pointer-events: none;
+}
+.story-thresholds > span { position: absolute; inset: 0 0 auto; }
+.story-max-viewport { height: 100lvh; }
+.story-thresholds [data-story-threshold="logo-released"] { height: 5%; }
+.story-thresholds [data-story-threshold="logo-returned"] { height: 12%; }
+.story-thresholds [data-story-threshold="copy-fading"] { height: 10%; }
+.story-thresholds [data-story-threshold="copy-faded"] { height: 28%; }
+.story-enabled .story-thresholds [data-story-threshold="hero-cleared"] {
+  height: calc(max(var(--story-track-height),
+    var(--story-stage-min) + var(--story-nav-height, 0px)) - 34svh);
+}
+.story-enabled .story-logo { transition: opacity .18s ease; }
+.story-enabled:not(.story-logo-released) .story-logo { opacity: 0; transition: none; }
+.story-enabled.story-logo-returned .story-logo { transition: none; }
+.story-enabled [data-hero-copy] { transition: opacity .24s ease, transform .24s ease; }
+.story-enabled.story-copy-fading [data-hero-copy] {
+  opacity: 0;
+  transform: translateY(-20px);
+  pointer-events: none;
+}
+.story-enabled.story-copy-faded [data-hero-copy] { transition: none; }
+.story-enabled.story-copy-focused [data-hero-copy] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+  transition: none;
+}
+.story-copy-focused.story-logo-released:not(.story-hero-cleared) .ball-wrapper { visibility: hidden; }
 .sub-hero .wrap { padding-block: clamp(76px, 13vw, 150px); }
 .sub-hero .hero-media { background-position: center 38%; }
 .sub-hero .hero-media::after {
@@ -264,46 +316,42 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
 .about-page .pagehead .lead, .contact-page .pagehead .lead { color: #e3ece4; }
 
 /* Pitch and story panels */
-#story-hero-ball {
-  position: absolute;
-  inset: var(--story-nav-clearance, 0px) 0 calc(-1 * var(--story-entry-bleed, 0px));
-  overflow: clip;
-  z-index: 1;
-  pointer-events: none;
-}
-.story-ball {
+.ball-rail {
   display: none;
   position: absolute;
-  top: 0;
-  left: 0;
-  z-index: 1;
+  inset: 0 0 auto;
+  z-index: 26;
   pointer-events: none;
-  transform-origin: top left;
 }
-.story-enabled .story-ball { display: block; will-change: transform; }
-.story-ball[data-handoff-hidden] { visibility: hidden; }
+.story-enabled .ball-rail { display: block; }
+.ball-pin {
+  position: sticky;
+  top: 48svh;
+  width: 0;
+  height: 0;
+  margin-inline: auto;
+}
+.ball-wrapper {
+  position: absolute;
+  top: -48svh;
+  left: 0;
+  height: 100lvh;
+  transform: translateX(-50%);
+  contain: strict;
+}
+#story-ball { display: block; width: 100%; height: 100%; }
 #journey {
   --story-ball-diameter: 90px;
   --story-copy-clearance: 40px;
   position: relative;
 }
-.story-enabled #journey {
-  z-index: 1;
-  clip-path: inset(calc(-1 * var(--story-entry-bleed, 0px)) 0 0);
-}
-.story-enabled.story-handoff-overlap :is(#story-hero, #journey) { clip-path: inset(0); }
-.story-enabled.story-handoff-overlap #story-hero-ball { overflow: visible; }
-.story-enabled.story-handoff-overlap .story-ball-anchor {
-  position: sticky;
-  top: var(--story-anchor-top, 0px);
-  z-index: 1;
-}
 #story-route {
   display: none;
   position: absolute;
-  inset: 0;
+  top: calc(-1 * var(--story-route-lead, 0px));
+  left: 0;
   width: 100%;
-  height: 100%;
+  height: calc(100% + var(--story-route-lead, 0px));
   z-index: 1;
   pointer-events: none;
   overflow: hidden;
@@ -326,17 +374,18 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
   background: var(--bg);
 }
 .story-enabled .story-stop { padding-block: 85px; }
+.story-enabled #how.story-stop { padding-top: 16px; }
 .story-enabled .story-content {
   width: auto;
   margin-left: calc(var(--story-ball-diameter) + var(--story-copy-clearance));
   margin-right: var(--gutter);
 }
 .story-content { position: relative; z-index: 2; }
-.story-enabled [data-reveal] {
-  opacity: var(--story-opacity, 1);
-  transform: translateY(var(--story-shift, 0px));
+.story-enabled [data-reveal] { transition: opacity .32s ease, transform .32s ease; }
+.story-enabled [data-reveal]:not(.story-visible):not(:focus-within) {
+  opacity: .82;
+  transform: translateY(14px);
 }
-.story-enabled [data-reveal]:focus-within { opacity: 1; transform: none; }
 .story-lane {
   position: absolute;
   width: 0;
@@ -360,10 +409,73 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
 .story-goal { display: none; }
 .story-enabled .story-goal {
   display: block;
+  position: relative;
+  z-index: 27;
   width: calc(2.2 * var(--story-ball-diameter));
   height: calc(2 * var(--story-ball-diameter));
   margin: calc(var(--story-ball-diameter) + 48px) auto 0;
   pointer-events: none;
+}
+.story-enabled .goal-effects {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+}
+.goal-pulse {
+  position: absolute;
+  width: var(--story-ball-diameter);
+  aspect-ratio: 1;
+  border: 1px solid #ff914d;
+  border-radius: 50%;
+  opacity: 0;
+  transform: translate(-50%, -50%);
+}
+.goal-caption {
+  display: block;
+  color: var(--ink);
+  text-align: center;
+}
+.story-enabled .goal-caption {
+  position: absolute;
+  top: calc(var(--story-ball-diameter) * .6 + 10px);
+  opacity: 0;
+  transform: translateX(-50%);
+  transition: opacity .2s ease;
+}
+.goal-title { display: block; font-size: clamp(1.9rem, 5vw, 3.7rem); }
+.story-enabled .goal-title { clip-path: inset(100% 0 0); white-space: nowrap; }
+.story-enabled .goal-title > span { display: inline-block; }
+.goal-title > span:nth-child(1) { --goal-letter-offset: -.48em; }
+.goal-title > span:nth-child(2) { --goal-letter-offset: -.24em; }
+.goal-title > span:nth-child(3) { --goal-letter-offset: 0em; }
+.goal-title > span:nth-child(4) { --goal-letter-offset: .24em; }
+.story-in-net .goal-caption { opacity: 1; }
+.story-enabled:not(.story-in-net) .goal-pulse { visibility: hidden; }
+.story-scored .goal-net {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: goal-net-ripple .6s ease-out both;
+}
+.story-scored .goal-pulse { animation: goal-pulse .7s .6s ease-out forwards; }
+.story-scored .goal-title { animation: goal-title-reveal .46s 1.3s ease-out both; }
+.story-scored .goal-title > span { animation: goal-letter-tighten .46s 1.3s ease-out both; }
+@keyframes goal-net-ripple {
+  0%, 100% { transform: none; }
+  24% { transform: translateY(-4%) scaleY(1.08); }
+  49% { transform: translateY(2%) scaleY(.96); }
+  73% { transform: translateY(-1%) scaleY(1.025); }
+}
+@keyframes goal-pulse {
+  0% { opacity: .9; transform: translate(-50%, -50%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.9); }
+}
+@keyframes goal-title-reveal {
+  from { clip-path: inset(100% -.5em 0); transform: translateY(.25em); }
+  to { clip-path: inset(0 -.5em 0); transform: translateY(0); }
+}
+@keyframes goal-letter-tighten {
+  from { transform: translateX(var(--goal-letter-offset)); }
+  to { transform: translateX(0); }
 }
 .story-enabled #signup.story-stop { padding-bottom: 50px; }
 #signup.story-stop {
@@ -686,7 +798,11 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
     padding-block: 22px 44px;
     align-content: center;
   }
-  .hero-layout .ball-home { grid-row: 1; width: min(47%, 205px); }
+  .story-enabled .home-page {
+    /* The fixed bar covers 48px of action, 16px of padding, a 1px border, and the bottom inset. */
+    --story-track-height: calc(180svh - 65px - env(safe-area-inset-bottom));
+    --story-stage-min: 670px;
+  }
   .hero-copy h1 { font-size: clamp(2.35rem, 12vw, 4.8rem); }
   .hero .veil {
     background:
@@ -694,10 +810,12 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
       linear-gradient(90deg, #080b097a, transparent);
   }
   .hero-media video { object-position: 51% 45%; }
+  .story-stage .hero-media { --video-position: 45%; }
+  .story-stage .hero-media video { object-position: 51% var(--video-position); }
   .story-cue { margin-top: 18px; }
   .cta { margin-top: 22px; gap: 9px; }
   .cta .btn { flex: 1 1 auto; }
-  .story-enabled #story-hero { min-height: calc(100svh + max(670px, 100svh - 100px)); }
+  html.story-enabled { scroll-padding-top: calc(var(--story-nav-height, 100px) + 12px); }
   .story-enabled .proof-row {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -747,11 +865,6 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
     --story-copy-clearance: 32px;
   }
 }
-@media (max-width: 430px) {
-  #story-hero .veil {
-    background: linear-gradient(to bottom, #080b0966 15%, #080b09 40%);
-  }
-}
 @media (max-width: 360px) {
   .hero-copy h1 { font-size: 11.75vw; }
   .brand { letter-spacing: .08em; }
@@ -759,7 +872,8 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
   .reel span { font-size: .58rem; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .hero-media video { display: none; }
-  .story-ball, #story-route { visibility: hidden; }
+  .hero-media video, .story-stage .hero-media video { display: none; }
+  .ball-rail, #story-route, .goal-pulse { display: none !important; }
+  .story-goal { display: block; margin: 2.2rem auto 0; }
   * { transition: none !important; animation: none !important; }
 }
