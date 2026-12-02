@@ -1070,3 +1070,38 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
   .story-goal { display: block; margin: 2.2rem auto 0; }
   * { transition: none !important; animation: none !important; }
 }
+
+/* After GOAL: a sign-up button that leads back to the form */
+.goal-cta { display: none; }
+.story-enabled .goal-cta {
+  display: flex;
+  justify-content: center;
+  margin: 72px 0 0;
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(10px);
+  transition: opacity .35s ease, transform .35s ease, visibility 0s .35s;
+}
+.story-enabled.story-scored .goal-cta {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
+  transition: opacity .45s 1.8s ease-out, transform .45s 1.8s ease-out, visibility 0s 1.8s;
+}
+.goal-cta .btn { min-width: 220px; font-size: 1rem; }
+@media (min-width: 1024px) {
+  .story-enabled #signup.story-stop { padding-bottom: calc(clamp(125px, 11vw, 162px) + 96px); }
+  .story-enabled .story-goal { bottom: 208px; }
+  .story-enabled .goal-cta {
+    position: absolute;
+    left: 80%;
+    bottom: 64px;
+    margin: 0;
+    translate: -50% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .story-enabled .goal-cta { visibility: visible; opacity: 1; transform: none; }
+}
+
+#su-name { scroll-margin-top: 44px; }
