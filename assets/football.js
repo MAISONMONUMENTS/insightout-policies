@@ -1,0 +1,258 @@
+import {
+  AmbientLight, BufferGeometry, CanvasTexture, DirectionalLight, Float32BufferAttribute,
+  Group, LineBasicMaterial, LineSegments, Mesh, MeshStandardMaterial, Quaternion, SphereGeometry,
+  SRGBColorSpace, Vector3,
+} from './vendor/three.module.min.js';
+
+const GOLDEN_RATIO = (1 + Math.sqrt(5)) / 2;
+const WHITE_LEATHER = '#eeeae0';
+const PANEL_EDGE_INSET = 0.012;
+const PANEL_EDGE_DEPTH = 0.011;
+
+// Truncate the 12 vertices into pentagons and the 20 triangles into hexagons.
+function panelLayout() {
+  const corners = [];
+  for (const a of [-1, 1]) {
+    for (const b of [-GOLDEN_RATIO, GOLDEN_RATIO]) {
+      corners.push(new Vector3(0, a, b), new Vector3(a, b, 0), new Vector3(b, 0, a));
+    }
+  }
+
+  const adjacent = corners.map(a => corners.map(b => a.distanceToSquared(b) < 4.01 && a !== b));
+  const clip = (a, b) => corners[a].clone().lerp(corners[b], 1 / 3).normalize();
+  const panels = corners.map((_, a) => ({
+    black: true,
+    vertices: corners.flatMap((_, b) => adjacent[a][b] ? [clip(a, b)] : []),
+  }));
+
+  for (let a = 0; a < corners.length; a++) {
+    for (let b = a + 1; b < corners.length; b++) {
+      for (let c = b + 1; c < corners.length; c++) {
+        if (adjacent[a][b] && adjacent[b][c] && adjacent[c][a]) {
+          panels.push({
+            black: false,
+            vertices: [clip(a, b), clip(b, a), clip(b, c), clip(c, b), clip(c, a), clip(a, c)],
+          });
+        }
+      }
+    }
+  }
+  for (const panel of panels) {
+    panel.center = panel.vertices
+      .reduce((sum, vertex) => sum.add(vertex), new Vector3())
+      .multiplyScalar(1 / panel.vertices.length);
+  }
+  return panels;
+}
+
+function leatherGrain() {
+  const tile = document.createElement('canvas');
+  tile.width = tile.height = 128;
+  const context = tile.getContext('2d');
+  const data = context.createImageData(tile.width, tile.height);
+  let seed = 98135;
+  for (let i = 0; i < data.data.length; i += 4) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+    const pixel = 140 + (seed >>> 25);
+    data.data[i] = pixel;
+    data.data[i + 1] = pixel;
+    data.data[i + 2] = pixel;
+    data.data[i + 3] = 255;
+  }
+  context.putImageData(data, 0, 0);
+  const texture = new CanvasTexture(tile);
+  texture.anisotropy = 4;
+  return texture;
+}
+
+function loadLogo(anisotropy, onLoad) {
+  const logo = new Image();
+  logo.onload = () => {
+    const tile = document.createElement('canvas');
+    tile.width = tile.height = 1024;
+    const context = tile.getContext('2d');
+    if (!context) return;
+    context.fillStyle = WHITE_LEATHER;
+    context.fillRect(0, 0, tile.width, tile.height);
+    context.imageSmoothingQuality = 'high';
+    const scale = tile.width * 0.86 / Math.max(logo.naturalWidth, logo.naturalHeight);
+    const width = logo.naturalWidth * scale;
+    const height = logo.naturalHeight * scale;
+    context.drawImage(logo, (tile.width - width) / 2, (tile.height - height) / 2, width, height);
+
+    const texture = new CanvasTexture(tile);
+    texture.channel = 1;
+    texture.colorSpace = SRGBColorSpace;
+    texture.anisotropy = anisotropy;
+    onLoad(texture);
+  };
+  logo.src = new URL('../media/logo.png', import.meta.url).href;
+}
+
+function makePanel(panel, positions, normals, uvs, threads) {
+  const {center} = panel;
+  const outward = center.clone().normalize();
+  const right = panel.vertices[0].clone().sub(center).normalize();
+  const up = outward.clone().cross(right).normalize();
+  const angle = point => {
+    const offset = point.clone().sub(center);
+    return Math.atan2(offset.dot(up), offset.dot(right));
+  };
+
+  const vertices = panel.vertices.sort((a, b) => angle(a) - angle(b));
+  const samples = 9;
+
+  for (let edge = 0; edge < vertices.length; edge++) {
+    const a = vertices[edge];
+    const b = vertices[(edge + 1) % vertices.length];
+    const rows = [];
+
+    for (let j = 0; j <= samples; j++) {
+      const row = [];
+      for (let k = 0; k <= samples - j; k++) {
+        const u = j / samples;
+        const v = k / samples;
+        // A recessed seam remains between the softly raised leather edges.
+        const point = center.clone().multiplyScalar(1 - u - v)
+          .addScaledVector(a, (1 - PANEL_EDGE_INSET) * u)
+          .addScaledVector(b, (1 - PANEL_EDGE_INSET) * v)
+          .addScaledVector(center, PANEL_EDGE_INSET * (u + v));
+        const normal = point.clone().normalize();
+        const shoulder = Math.max(0, (u + v - 0.82) / 0.18);
+        point.copy(normal).multiplyScalar(1 - PANEL_EDGE_DEPTH * shoulder ** 3);
+        row.push({point, normal});
+      }
+      rows.push(row);
+    }
+
+    const write = ({point, normal}) => {
+      positions.push(point.x, point.y, point.z);
+      normals.push(normal.x, normal.y, normal.z);
+      uvs.push(0.5 + point.dot(right) * 1.2, 0.5 + point.dot(up) * 1.2);
+    };
+    for (let j = 0; j < samples; j++) {
+      for (let k = 0; k < samples - j; k++) {
+        write(rows[j][k]);
+        write(rows[j + 1][k]);
+        write(rows[j][k + 1]);
+        if (j + k < samples - 1) {
+          write(rows[j + 1][k]);
+          write(rows[j + 1][k + 1]);
+          write(rows[j][k + 1]);
+        }
+      }
+    }
+
+    const stitch = t => a.clone().lerp(b, t).lerp(center, 0.036).normalize().multiplyScalar(0.997);
+    for (let n = 1; n < 9; n++) {
+      const start = stitch(n / 9);
+      const end = stitch(n / 9 + 0.024);
+      threads.push(start.x, start.y, start.z, end.x, end.y, end.z);
+    }
+  }
+}
+
+function writeLogoUvs(panel, positions, start, uvs, viewUp) {
+  const {center, vertices} = panel;
+  const outward = center.clone().normalize();
+  const right = viewUp.clone().cross(outward).normalize();
+  const up = outward.clone().cross(right);
+  // Use the distance to the middle of an edge so the ring fits between seams.
+  const edge = vertices[0].clone().lerp(vertices[1], 0.5)
+    .lerp(center, PANEL_EDGE_INSET).normalize().multiplyScalar(1 - PANEL_EDGE_DEPTH);
+  const scale = 0.5 / Math.hypot(edge.dot(right), edge.dot(up));
+  const point = new Vector3();
+  for (let i = start * 3; i < positions.length; i += 3) {
+    point.fromArray(positions, i);
+    uvs.push(0.5 + point.dot(right) * scale, 0.5 + point.dot(up) * scale);
+  }
+}
+
+export function createFootball({restPose = new Quaternion(), anisotropy = 1, onLogoLoad} = {}) {
+  const group = new Group();
+  const layout = panelLayout();
+  const whitePanels = layout.filter(panel => !panel.black);
+  const view = restPose.clone().invert();
+  const viewForward = new Vector3(0, 0, 1).applyQuaternion(view);
+  const viewUp = new Vector3(0, 1, 0).applyQuaternion(view);
+  const front = whitePanels.reduce((best, panel) =>
+    panel.center.dot(viewForward) > best.center.dot(viewForward) ? panel : best);
+  const back = whitePanels.reduce((best, panel) =>
+    panel.center.dot(front.center) < best.center.dot(front.center) ? panel : best);
+  const logoPanels = [front, back];
+  const grain = leatherGrain();
+  const seam = new Mesh(
+    new SphereGeometry(0.987, 64, 40),
+    new MeshStandardMaterial({color: 0x35362f, roughness: 0.94}),
+  );
+  group.add(seam);
+
+  for (const black of [false, true]) {
+    const positions = [];
+    const normals = [];
+    const uvs = [];
+    const threads = [];
+    const panels = black ? layout.filter(panel => panel.black) : whitePanels;
+    for (const panel of panels) {
+      if (!logoPanels.includes(panel)) makePanel(panel, positions, normals, uvs, threads);
+    }
+    const plainCount = positions.length / 3;
+    const logoUvs = [];
+    for (const panel of black ? [] : logoPanels) {
+      const start = positions.length / 3;
+      makePanel(panel, positions, normals, uvs, threads);
+      writeLogoUvs(panel, positions, start, logoUvs, viewUp);
+    }
+
+    const geometry = new BufferGeometry();
+    geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('normal', new Float32BufferAttribute(normals, 3));
+    geometry.setAttribute('uv', new Float32BufferAttribute(uvs, 2));
+    const material = new MeshStandardMaterial({
+      color: black ? 0x202322 : WHITE_LEATHER,
+      roughness: black ? 0.54 : 0.67,
+      bumpMap: grain,
+      bumpScale: 0.012,
+    });
+    const mesh = new Mesh(geometry, material);
+    group.add(mesh);
+
+    if (!black) {
+      const vertexCount = positions.length / 3;
+      const printUvs = new Float32Array(vertexCount * 2);
+      printUvs.set(logoUvs, plainCount * 2);
+      geometry.setAttribute('uv1', new Float32BufferAttribute(printUvs, 2));
+      loadLogo(anisotropy, texture => {
+        const printed = material.clone();
+        printed.color.setHex(0xffffff);
+        printed.map = texture;
+        geometry.addGroup(0, plainCount, 0);
+        geometry.addGroup(plainCount, vertexCount - plainCount, 1);
+        mesh.material = [material, printed];
+        onLogoLoad?.();
+      });
+    }
+
+    const stitchGeometry = new BufferGeometry();
+    stitchGeometry.setAttribute('position', new Float32BufferAttribute(threads, 3));
+    group.add(new LineSegments(stitchGeometry, new LineBasicMaterial({
+      color: black ? 0x53534c : 0x88887e,
+      transparent: true,
+      opacity: 0.36,
+    })));
+  }
+  return group;
+}
+
+export function lightFootball(scene) {
+  scene.add(new AmbientLight(0xe2edee, 1.32));
+  const key = new DirectionalLight(0xfff5e4, 2.7);
+  key.position.set(-3, 5, 6);
+  scene.add(key);
+  const fill = new DirectionalLight(0xb9dfd0, 0.72);
+  fill.position.set(4, -1, 1.5);
+  scene.add(fill);
+  const rim = new DirectionalLight(0xc2ffce, 1.12);
+  rim.position.set(3, 1, -4);
+  scene.add(rim);
+}
