@@ -61,6 +61,9 @@
       <video autoplay muted loop playsinline preload="metadata" poster="media/hero.jpg" aria-hidden="true" tabindex="-1"><source src="media/hero.mp4" type="video/mp4"></video>
     </div>
     <div class="veil"></div>
+    <div id="story-hero-ball" aria-hidden="true">
+      <canvas id="story-hero-canvas" class="story-ball" aria-hidden="true"></canvas>
+    </div>
     <div class="wrap hero-layout">
       <div class="hero-copy" data-hero-copy>
         <p class="kicker">Soccer training &middot; Palm Beach to Broward</p>
@@ -82,6 +85,7 @@
     <use class="pitch-edge" href="#pitch-line"></use>
     <path id="pitch-line"></path>
   </svg>
+  <canvas id="story-journey-canvas" class="story-ball" aria-hidden="true"></canvas>
 <section id="how" class="story-stop story-light" data-stop aria-labelledby="how-h">
   <div class="story-lane" data-lane aria-hidden="true"></div>
   <div class="wrap story-content" data-reveal>
@@ -274,7 +278,6 @@
   <a class="btn ghost" href="tel:+15616391645">Call</a>
 </div>
 <script src="assets/signup.js" defer></script>
-<canvas id="story-canvas" aria-hidden="true"></canvas>
 <script type="module" src="assets/journey.js"></script>
 </body>
 </html>

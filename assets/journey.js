@@ -15,6 +15,7 @@ const viewAxis = new Vector3(0, 0, 1);
 const rollAxis = new Vector3(1, 0, 0);
 const cameraRestZ = 1400;
 const diveEnd = 0.66;
+const visibleHandoffSpan = 8;
 const revealTravel = 14;
 const goalBar = 0.2;
 const goalBase = 0.78;
@@ -171,12 +172,51 @@ function showStoryFallback() {
   document.documentElement.classList.add('story-fallback');
 }
 
-function startStory(elements, context, reducedMotion) {
-  const {canvas, hero, stage, heroCopy, ballHome, journey, svg, line, stops, goalMarker} = elements;
-  const root = document.documentElement;
+function cropHeroBall(x, y, radius, width, height) {
+  // Retain the printed detail during the dive by drawing the visible crop.
+  // These bounds include the soft shadow at the ball's normal size.
+  const left = Math.max(0, x - radius * 1.2);
+  const top = Math.max(0, y - radius);
+  const right = Math.min(width, x + radius * 1.45);
+  const bottom = Math.min(height, y + radius * 1.2);
+  return {
+    left, top,
+    width: Math.max(1, right - left),
+    height: Math.max(1, bottom - top),
+    ballX: x - left,
+    ballY: y - top,
+  };
+}
+
+function verticalShift(element) {
+  const transform = getComputedStyle(element).transform;
+  return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+}
+
+function ballOverlapsCopy(x, y, radius, box) {
+  return x + radius + 4 > box.left && x - radius - 4 < box.right &&
+    y + radius + 4 > box.top && y - radius - 4 < box.bottom;
+}
+
+function createSurface(canvas, context) {
   const renderer = new WebGLRenderer({canvas, context, alpha: true, antialias: true});
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = ACESFilmicToneMapping;
+  return {canvas, context, renderer, size: 0, ratio: 0, parkedLayout: undefined, lost: false};
+}
+
+function squareTile(x, y, size) {
+  const half = size / 2;
+  return {left: x - half, top: y - half, width: size, height: size, ballX: half, ballY: half};
+}
+
+function startStory(elements, [heroContext, journeyContext], reducedMotion) {
+  const {heroCanvas, journeyCanvas, hero, stage, heroCopy, ballHome, journey, svg, line, stops, goalMarker} = elements;
+  const root = document.documentElement;
+  const heroSurface = createSurface(heroCanvas, heroContext);
+  const journeySurface = createSurface(journeyCanvas, journeyContext);
+  const surfaces = [heroSurface, journeySurface];
+  const capabilities = surfaces.map(surface => surface.renderer.capabilities);
   const scene = new Scene();
   const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 2800);
   const logoPixels = Math.max(
@@ -185,9 +225,9 @@ function startStory(elements, context, reducedMotion) {
   ) * pixelRatio();
   const ball = createFootball({
     restPose: new Quaternion().setFromEuler(new Euler(0.33, -0.39, 0.19)),
-    anisotropy: Math.max(1, renderer.capabilities.getMaxAnisotropy()),
+    anisotropy: Math.max(1, Math.min(...capabilities.map(caps => caps.getMaxAnisotropy()))),
     logoPixels,
-    maxTextureSize: renderer.capabilities.maxTextureSize,
+    maxTextureSize: Math.min(...capabilities.map(caps => caps.maxTextureSize)),
   });
   const {logoFacingPose, logoRadius} = ball.userData;
   const spin = new Quaternion();
@@ -201,8 +241,7 @@ function startStory(elements, context, reducedMotion) {
   let layoutDirty = true;
   let layout;
   let enabled = false;
-  let contextLost = false;
-  let renderState = 'pending';
+  let renderFailed = false;
 
   function measure() {
     const width = root.clientWidth;
@@ -226,8 +265,7 @@ function startStory(elements, context, reducedMotion) {
     const stopBoxes = stops.map(({lane, reveal}) => {
       const {left, width} = lane.getBoundingClientRect();
       const box = reveal.getBoundingClientRect();
-      const transform = getComputedStyle(reveal).transform;
-      const shift = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+      const shift = verticalShift(reveal);
       return {
         x: left + width / 2 - routeRect.left,
         left: box.left - routeRect.left,
@@ -246,6 +284,14 @@ function startStory(elements, context, reducedMotion) {
     const heroRect = hero.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
     const home = ballHome.getBoundingClientRect();
+    const copyRect = heroCopy.getBoundingClientRect();
+    const copyShift = verticalShift(heroCopy);
+    const heroCopyBox = {
+      left: copyRect.left - stageRect.left,
+      right: copyRect.right - stageRect.left,
+      top: copyRect.top - stageRect.top - copyShift,
+      bottom: copyRect.bottom - stageRect.top - copyShift,
+    };
     const maxScroll = root.scrollHeight - height;
     const heroStart = heroRect.top + scroll;
     const landingFocus = height * (phone ? 0.48 : 0.53);
@@ -258,6 +304,11 @@ function startStory(elements, context, reducedMotion) {
     const settleStart = entryRoll + journeyAngle - settleSpan;
     const finishRoll = Math.max(1, Math.round((entryRoll + journeyAngle) / Math.PI)) * Math.PI;
     const overlay = (phone ? quickActions : header)?.getBoundingClientRect().height || 0;
+    const navClearance = phone ? 0 : overlay;
+    const entryBleed = Math.ceil(radius * 1.25);
+    stage.style.setProperty('--story-nav-clearance', `${navClearance}px`);
+    stage.style.setProperty('--story-entry-bleed', `${entryBleed}px`);
+    journey.style.setProperty('--story-entry-bleed', `${entryBleed}px`);
     // Fill the available width or height while keeping the ring in view.
     const diveY = (height + (phone ? -overlay : overlay)) / 2;
     const closeDiameter = Math.min(width, Math.max(1, height - overlay));
@@ -265,19 +316,67 @@ function startStory(elements, context, reducedMotion) {
     const firstCopyEntry = (routeTop + stopBoxes[0].top - height - heroStart) /
       Math.max(heroEnd - heroStart, 1);
     const clearCopyBy = clamp(firstCopyEntry, diveEnd + 0.001, 1);
-    renderer.setPixelRatio(pixelRatio());
-    renderer.setSize(width, height, false);
-    camera.left = -width / 2;
-    camera.right = width / 2;
-
+    const homeX = home.left + home.width / 2;
+    const homeY = home.top + home.height / 2 - stageRect.top;
+    const homeRadius = Math.min(home.width, home.height) * 0.48;
+    const heroRestTile = cropHeroBall(homeX - stageRect.left, homeY - navClearance, homeRadius,
+      stageRect.width, stageRect.height + entryBleed - navClearance);
+    const journeySize = Math.ceil(radius * 4.4);
+    const start = points[0].point;
     return {
       width, height, routeTop, routeLeft: routeRect.left, heroStart, heroEnd, phone,
-      homeX: home.left + home.width / 2,
-      homeY: home.top + home.height / 2 - stageRect.top,
-      homeRadius: Math.min(home.width, home.height) * 0.48,
+      homeX, homeY, homeRadius, heroRestTile, journeyStartTile: squareTile(start.x, start.y, journeySize),
+      stageLeft: stageRect.left, stageWidth: stageRect.width, stageHeight: stageRect.height, heroCopyBox,
+      navClearance, entryBleed, ratio: pixelRatio(),
+      // Give desktop close-ups more print detail while keeping the largest
+      // backing surface well below the old full-screen allocation.
+      heroSize: Math.min(phone ? 420 : 768, Math.floor(Math.min(width, height) * (phone ? 1 : 0.8))),
+      journeySize,
       diveY, closeRadius, clearCopyBy, goalBox, endScroll, finish, stopBoxes, points, radius,
       landingFocus, runupSpan, entryRoll, settleStart, settleSpan, finishRoll,
     };
+  }
+
+  function setBallPose(size, zoom, heading, roll, width) {
+    ball.scale.setScalar(size / zoom);
+    // Steering turns the axle with the line. The distance-driven spin carries
+    // both prints past the camera along its rolling plane.
+    ball.quaternion.setFromAxisAngle(viewAxis, heading)
+      .multiply(spin.setFromAxisAngle(rollAxis, roll))
+      .multiply(logoFacingPose);
+    const shadowStrength = 1 - ease(size, width * 0.22, width * 0.46);
+    shadow.position.set(size * 0.14 / zoom, -size * 0.85 / zoom, -900);
+    shadow.scale.set(size * 2.6 / zoom, size * 0.64 / zoom, 1);
+    shadow.material.opacity = shadowStrength * 0.93;
+  }
+
+  function renderBall(surface, tile, size, ratio, zoom, cameraZ) {
+    const {canvas, renderer} = surface;
+    if (surface.size !== size || surface.ratio !== ratio) {
+      renderer.setDrawingBufferSize(size, size, ratio);
+      canvas.style.width = canvas.style.height = `${size}px`;
+      surface.size = size;
+      surface.ratio = ratio;
+    }
+    const translate = `translate3d(${tile.left}px, ${tile.top}px, 0)`;
+    canvas.style.transform = `${translate} scale(${tile.width / size}, ${tile.height / size})`;
+
+    // The shared scene stays centered at the ball. Each canvas has its own crop.
+    camera.position.z = cameraZ;
+    camera.left = -tile.ballX / zoom;
+    camera.right = camera.left + tile.width / zoom;
+    camera.top = tile.ballY / zoom;
+    camera.bottom = camera.top - tile.height / zoom;
+    camera.updateProjectionMatrix();
+    renderer.render(scene, camera);
+    surface.parkedLayout = undefined;
+  }
+
+  function renderParkedBall(surface, tile, size, radius, roll, hidden) {
+    if (surface.parkedLayout === layout && (hidden || !surface.canvas.hasAttribute('data-handoff-hidden'))) return;
+    setBallPose(radius, 1, 0, roll, layout.width);
+    renderBall(surface, tile, size, layout.ratio, 1, cameraRestZ);
+    surface.parkedLayout = layout;
   }
 
   function draw() {
@@ -290,8 +389,11 @@ function startStory(elements, context, reducedMotion) {
 
     const {width, height, phone, heroStart, heroEnd, routeTop, routeLeft, homeX, homeY,
       homeRadius, diveY, closeRadius, clearCopyBy, radius, landingFocus, stopBoxes, finish, endScroll,
-      goalBox, points, runupSpan, entryRoll, settleStart, settleSpan, finishRoll} = layout;
+      goalBox, points, runupSpan, entryRoll, settleStart, settleSpan, finishRoll, stageLeft, stageWidth,
+      stageHeight, heroCopyBox, heroRestTile, journeyStartTile, navClearance, entryBleed, heroSize,
+      journeySize, ratio} = layout;
     const scroll = window.scrollY;
+    const viewportHeight = window.innerHeight;
     const first = stopBoxes[0];
     const time = clamp((scroll - heroStart) / Math.max(heroEnd - heroStart, 1));
     const heroFocused = Boolean(heroCopy.querySelector(':focus-visible'));
@@ -300,36 +402,34 @@ function startStory(elements, context, reducedMotion) {
     heroCopy.style.setProperty('--hero-shift', `${-28 * fade}px`);
     heroCopy.style.pointerEvents = fade >= 0.98 ? 'none' : '';
 
-    let x;
-    let y;
     let size;
     let roll;
     let heading = 0;
     let ripple = 0;
     let zoom = 1;
-    let viewCenterY = height / 2;
-    let cameraX = width / 2;
-    let cameraY = -height / 2;
     let cameraZ = cameraRestZ;
-    if (scroll < heroEnd) {
+    let x;
+    let y;
+    const inHero = scroll < heroEnd;
+    const inHandoff = Math.abs(scroll - heroEnd) <= runupSpan;
+    const boundary = routeTop - scroll;
+    // Match CSS sticky positioning without reading layout on a scroll frame.
+    const stageTop = Math.min(Math.max(0, heroStart - scroll), boundary - stageHeight);
+    if (inHero) {
       const center = heroFocused ? 0 : ease(time, 0.29, 0.41);
       const dive = heroFocused ? 0 : ease(time, 0.41, diveEnd);
-      const land = heroFocused ? 0 : ease(time, diveEnd, 1);
-      const runup = heroFocused ? 0 : clamp(1 - (heroEnd - scroll) / runupSpan);
+      const land = ease(time, diveEnd, 1);
+      const runup = clamp(1 - (heroEnd - scroll) / runupSpan);
       const runupDistance = runupSpan * runup ** 2 / 2;
-      const startY = homeY + Math.max(0, heroStart - scroll);
+      const startY = homeY + stageTop;
       x = mix(mix(homeX, width / 2, center), first.x + routeLeft, land);
-      y = mix(mix(startY, diveY, center), routeTop - scroll + runupDistance - runupSpan / 2, land);
+      y = mix(mix(startY, diveY, center), boundary + runupDistance - runupSpan / 2, land);
       size = mix(mix(homeRadius, closeRadius, dive), radius, land);
       roll = runupDistance / radius;
 
-      // Pan to the print first, then push straight toward its centre. The
-      // orthographic zoom supplies magnification during the push.
-      cameraX = mix(mix(cameraX, homeX, center), cameraX, land);
-      cameraY = mix(mix(cameraY, -startY, center), cameraY, land);
+      // The orthographic zoom supplies magnification during the push.
       cameraZ = mix(mix(cameraRestZ, homeRadius + 1, dive), cameraRestZ, land);
       zoom = mix(mix(1, closeRadius / Math.max(1, homeRadius), dive), 1, land);
-      viewCenterY = mix(mix(viewCenterY, diveY, center), viewCenterY, land);
 
       // Begin clearing the first text panel before it enters the viewport.
       const firstTop = routeTop + first.top - scroll;
@@ -346,8 +446,8 @@ function startStory(elements, context, reducedMotion) {
       const finishProgress = ease(scroll, endScroll - height * 0.85, endScroll);
       const routeY = clamp(scroll - heroEnd + extra * finishProgress, 0, finish.y);
       const point = pointAtY(points, routeY);
-      x = routeLeft + point.x;
-      y = routeTop + point.y - scroll;
+      x = point.x + routeLeft;
+      y = point.y + boundary;
       size = radius;
       const endDistance = points.at(-1).distance;
       // The final bend can still be turning as the ball reaches the net.
@@ -369,36 +469,53 @@ function startStory(elements, context, reducedMotion) {
       drawGoal(goal, goalBox, ripple);
     }
 
-    camera.position.set(cameraX, cameraY, cameraZ);
-    camera.zoom = zoom;
-    const lensOffsetY = (viewCenterY - height / 2) / zoom;
-    camera.top = height / 2 + lensOffsetY;
-    camera.bottom = -height / 2 + lensOffsetY;
-    camera.updateProjectionMatrix();
-    const worldX = cameraX + (x - width / 2) / zoom;
-    const worldY = cameraY + (viewCenterY - y) / zoom;
-    ball.position.set(worldX, worldY, 0);
-    ball.scale.setScalar(size / zoom);
-    // Steering turns the axle with the line. The distance-driven spin carries
-    // both prints past the camera along its rolling plane.
-    ball.quaternion.setFromAxisAngle(viewAxis, heading)
-      .multiply(spin.setFromAxisAngle(rollAxis, roll))
-      .multiply(logoFacingPose);
-    const shadowStrength = 1 - ease(size, width * 0.22, width * 0.46);
-    shadow.position.set(worldX + size * 0.14 / zoom, worldY - size * 0.85 / zoom, -900);
-    shadow.scale.set(size * 2.6 / zoom, size * 0.64 / zoom, 1);
-    shadow.material.opacity = shadowStrength * 0.93;
-    if (renderState === 'ready') {
-      renderer.render(scene, camera);
+    const localX = x - stageLeft;
+    const localY = y - stageTop;
+    const overlapsCopy = ballOverlapsCopy(localX, localY, size, heroCopyBox);
+    const splitHandoff = inHandoff && Math.abs(scroll - heroEnd) <= visibleHandoffSpan &&
+      Math.abs(stageTop + stageHeight - boundary) < 0.5 && Math.abs(y - boundary) < size &&
+      !(heroFocused && overlapsCopy) && surfaces.every(surface => !surface.context.isContextLost());
+    // The parked pixels can only make a second ball while their section is
+    // also in view. On desktop the opaque header covers the top clearance.
+    const parkedHeroBottom = stageTop + navClearance + heroRestTile.top + heroRestTile.height;
+    const hideParkedHero = !inHero && !splitHandoff && stageTop + stageHeight > 0 &&
+      parkedHeroBottom > navClearance;
+    const hideParkedJourney = inHero && !splitHandoff && boundary - entryBleed < viewportHeight;
+    try {
+      setBallPose(size, zoom, heading, roll, width);
+      if (inHero || splitHandoff) {
+        const tile = cropHeroBall(localX, localY - navClearance, size, stageWidth,
+          stageHeight + entryBleed - navClearance);
+        heroCanvas.toggleAttribute('data-copy-overlap', overlapsCopy);
+        renderBall(heroSurface, tile, heroSize, ratio, zoom, cameraZ);
+      }
+      if (!inHero || splitHandoff) {
+        const tile = squareTile(x - routeLeft, y - boundary, journeySize);
+        renderBall(journeySurface, tile, journeySize, ratio, zoom, cameraZ);
+      }
+      if (!inHero && !splitHandoff) {
+        heroCanvas.toggleAttribute('data-copy-overlap',
+          ballOverlapsCopy(homeX - stageLeft, homeY, homeRadius, heroCopyBox));
+        renderParkedBall(heroSurface, heroRestTile, heroSize, homeRadius, 0, hideParkedHero);
+      }
+      if (inHero && !splitHandoff) {
+        renderParkedBall(journeySurface, journeyStartTile, journeySize, radius, entryRoll, hideParkedJourney);
+      }
+    } catch {
+      renderFailed = true;
+      toggle();
       return;
     }
-    try {
-      renderer.render(scene, camera);
-      renderState = 'ready';
-    } catch {
-      renderState = 'failed';
-      toggle();
-    }
+
+    const incoming = inHero ? heroSurface : journeySurface;
+    if (incoming.context.isContextLost()) return;
+
+    // Let the active canvas paint before masking the parked copy. At the seam
+    // both canvases paint, clipped to their sides of the same ball.
+    heroCanvas.toggleAttribute('data-handoff-hidden', hideParkedHero);
+    journeyCanvas.toggleAttribute('data-handoff-hidden', hideParkedJourney);
+    root.classList.toggle('story-handoff-overlap', splitHandoff);
+    stage.classList.toggle('story-stage-active', inHero);
   }
 
   function queueDraw() {
@@ -411,14 +528,18 @@ function startStory(elements, context, reducedMotion) {
   }
 
   function onResize() {
-    // Mobile browser controls can change the viewport height during scroll.
-    if (layout && root.clientWidth === layout.width &&
-        Math.abs(window.innerHeight - layout.height) < 120) return;
+    // Mobile browser controls can change the visible area without changing
+    // the choreography. Recheck the overlap using the current viewport.
+    if (layout && root.clientWidth === layout.width && pixelRatio() === layout.ratio &&
+        Math.abs(window.innerHeight - layout.height) < 120) {
+      queueDraw();
+      return;
+    }
     reflow();
   }
 
   function toggle() {
-    const shouldEnable = !reducedMotion.matches && !contextLost && renderState !== 'failed';
+    const shouldEnable = !reducedMotion.matches && !renderFailed && surfaces.every(surface => !surface.lost);
     if (enabled === shouldEnable) return;
     enabled = shouldEnable;
     if (enabled) {
@@ -427,6 +548,8 @@ function startStory(elements, context, reducedMotion) {
       reflow();
     } else {
       showStoryFallback();
+      for (const {canvas} of surfaces) canvas.removeAttribute('data-handoff-hidden');
+      root.classList.remove('story-handoff-overlap');
       cancelAnimationFrame(frame);
       frame = 0;
       heroCopy.style.removeProperty('--hero-opacity');
@@ -450,20 +573,25 @@ function startStory(elements, context, reducedMotion) {
   for (const element of [hero, stage, ballHome, journey, goalMarker, ...stops.map(stop => stop.reveal)]) {
     resizeObserver.observe(element);
   }
-  canvas.addEventListener('webglcontextlost', event => {
-    event.preventDefault();
-    contextLost = true;
-    toggle();
-  });
-  canvas.addEventListener('webglcontextrestored', () => {
-    contextLost = false;
-    toggle();
-  });
+  for (const surface of surfaces) {
+    surface.canvas.addEventListener('webglcontextlost', event => {
+      event.preventDefault();
+      surface.lost = true;
+      toggle();
+    });
+    surface.canvas.addEventListener('webglcontextrestored', () => {
+      surface.lost = false;
+      surface.size = 0;
+      surface.parkedLayout = undefined;
+      toggle();
+    });
+  }
   toggle();
 }
 
 const elements = {
-  canvas: document.getElementById('story-canvas'),
+  heroCanvas: document.getElementById('story-hero-canvas'),
+  journeyCanvas: document.getElementById('story-journey-canvas'),
   hero: document.getElementById('story-hero'),
   stage: document.querySelector('[data-hero-stage]'),
   heroCopy: document.querySelector('[data-hero-copy]'),
@@ -487,9 +615,10 @@ if (Object.values(elements).every(Boolean) && elements.stops.length > 1 &&
     if (reducedMotion.matches) return;
     reducedMotion.removeEventListener('change', initialize);
     try {
-      const context = elements.canvas.getContext('webgl2', {alpha: true, antialias: true});
-      if (context && !context.isContextLost()) {
-        startStory(elements, context, reducedMotion);
+      const contexts = [elements.heroCanvas, elements.journeyCanvas].map(canvas =>
+        canvas.getContext('webgl2', {alpha: true, antialias: true}));
+      if (contexts.every(context => context && !context.isContextLost())) {
+        startStory(elements, contexts, reducedMotion);
         return;
       }
     } catch {
