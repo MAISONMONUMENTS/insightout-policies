@@ -1,3 +1,4 @@
 # GitHub Pages build settings. Files listed here stay in the repo but are not published.
 exclude:
   - AI-HANDOFF.md
+  - docs
