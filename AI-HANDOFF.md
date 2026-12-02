@@ -43,3 +43,10 @@
 - Ideas Angel has not picked yet: coach photo (needs a real photo), 2-3 real parent quotes with permission, Google Business Profile, free first session (his pricing call). Preview copies of A/B/C left untracked in /tmp/io-astra/_colors (not in git).
 - 2 Dec late morning (Claude Code): PR #12 live - iOS 26 Safari status-bar strip fixed with a real 12px fixed `.ios-tint` div (z-index 24, under ball/menu) + iPhone-only header padding; theme-color alone does nothing on iOS 26. Confirmed on Angel's iPhone. PR #13 live - "Leave a Google review" button in every footer + links page -> https://g.page/r/CdiphMilzeRaEBM/review.
 - Google Business Profile (managed by the brother's Google account, not Angel's): description, "Sports school" extra category, 8 services (pending Google review), booking link to /#signup done via the Mac Chrome helper. Photos NOT uploaded (file picker) - 9 files in ~/Desktop/InsightOut-Google-photos for Angel to drag in. Google showed a "posting turned off" warning after a rejected description (no phone/URL allowed in descriptions) - recheck in 1-2 days.
+
+## 2026-12-02 (late morning) - Real coaching photos live (Claude Code)
+- Google Business Profile already had 12 real Jan 2026 photos (11 unique) - better than our video stills, so the 9-still upload was dropped (the helper's file_upload was also blocked twice by the auto-mode classifier).
+- Angel approved using those Google photos on the site, kids included; Angel confirmed Coach Leang = dark-haired coach (VALENZUELA shirt).
+- PR #14 merged (e488ffc): coach photo in #coach, new #photos "Inside a session" grid (6), coaches photo on about.html, og:image -> media/share.jpg. webp 640/1200, EXIF/GPS stripped. theme.css: #photos joins the green alternation (FAQ now #0f2418). CSS cache v=20261202f.
+- Verified live: /, /sessions.html, /about.html 200; all 8 new images load at 1440/390/320; no sideways scroll. Test browser reports hero.mp4 request cancelled (headless has no H.264); the file itself serves 200.
+- Next: reviews/testimonials (TODO in #coach), parent quotes, free-session decision; 4 Dec Google profile recheck.
