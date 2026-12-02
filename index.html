@@ -50,22 +50,35 @@
 <body class="home-page">
 <a class="skip" href="#main">Skip to content</a>
 <header class="nav"><div class="wrap">
-  <a class="brand" href="index.html"><img src="media/logo.png" alt="Insight Out logo" width="32" height="32"> INSIGHT OUT</a>
+  <a class="brand" href="index.html"><img class="story-logo" src="media/logo.png" alt="Insight Out logo" width="40" height="40"> INSIGHT OUT</a>
   <nav class="nav-links" aria-label="Main"><a href="sessions.html">Training</a><a href="prices.html">Prices</a><a href="about.html">About</a><a href="contact.html">Contact</a></nav>
   <a class="btn sm" href="#signup">Sign up</a>
 </div></header>
-<main id="main">
-<div id="story-hero">
-  <div class="hero story-stage" data-hero-stage>
-    <div class="hero-media">
-      <video autoplay muted loop playsinline preload="metadata" poster="media/hero.jpg" aria-hidden="true" tabindex="-1"><source src="media/hero.mp4" type="video/mp4"></video>
-    </div>
-    <div class="veil"></div>
-    <div id="story-hero-ball" aria-hidden="true">
-      <div class="story-ball-anchor">
-        <canvas id="story-hero-canvas" class="story-ball" aria-hidden="true"></canvas>
+<div class="ball-rail" aria-hidden="true">
+  <div class="ball-pin">
+    <div class="ball-layer">
+      <div class="ball-wrapper">
+        <canvas id="story-ball-bitmap" aria-hidden="true"></canvas>
+        <canvas id="story-ball" aria-hidden="true"></canvas>
       </div>
     </div>
+  </div>
+</div>
+<div class="story-thresholds" aria-hidden="true">
+  <span class="story-max-viewport"></span>
+  <span data-story-threshold="copy-fading"></span>
+  <span data-story-threshold="copy-faded"></span>
+  <span data-story-threshold="hero-cleared"></span>
+</div>
+<main id="main">
+<div id="story-hero">
+  <div class="hero story-stage">
+    <div class="hero-media">
+      <template id="story-video">
+        <video muted loop playsinline preload="metadata" poster="media/hero.jpg" aria-hidden="true" tabindex="-1"><source src="media/hero.mp4" type="video/mp4"></video>
+      </template>
+    </div>
+    <div class="veil"></div>
     <div class="wrap hero-layout">
       <div class="hero-copy" data-hero-copy>
         <p class="kicker">Soccer training &middot; Palm Beach to Broward</p>
@@ -77,7 +90,6 @@
         </div>
         <a class="story-cue" href="#how"><span aria-hidden="true">&darr;</span> How it works</a>
       </div>
-      <div class="ball-home" data-ball-home aria-hidden="true"></div>
     </div>
   </div>
 </div>
@@ -87,9 +99,6 @@
     <use class="pitch-edge" href="#pitch-line"></use>
     <path id="pitch-line"></path>
   </svg>
-  <div class="story-ball-anchor" aria-hidden="true">
-    <canvas id="story-journey-canvas" class="story-ball" aria-hidden="true"></canvas>
-  </div>
 <section id="how" class="story-stop story-light" data-stop aria-labelledby="how-h">
   <div class="story-lane" data-lane aria-hidden="true"></div>
   <div class="wrap story-content" data-reveal>
@@ -97,7 +106,7 @@
     <li>8+ years training players</li>
     <li>U6 to college</li>
     <li>Palm Beach to Broward</li>
-    <li>Filmed and tracked</li>
+    <li>218K+ views on one session</li>
   </ul>
   <div class="sec-head"><h2 class="cond" id="how-h">How it works</h2></div>
   <ol class="steps3">
@@ -156,12 +165,77 @@
 <section id="reels" class="story-stop lane-left" data-stop aria-labelledby="reels-h">
   <div class="story-lane" data-lane aria-hidden="true"></div>
   <div class="wrap story-content" data-reveal>
-  <div class="sec-head"><h2 class="cond" id="reels-h">Real training reels</h2>
-  <p class="lead">25 reels. 1.7K+ views on one drill.</p></div>
+  <div class="sec-head">
+    <p class="kicker">Most watched</p>
+    <h2 class="cond" id="reels-h">Real training reels</h2>
+    <p class="lead">25 reels.</p>
+  </div>
+  <article class="reel-card reel-featured" data-reel data-reel-featured>
+    <div class="reel-media">
+      <video muted playsinline loop preload="none" poster="media/reels/reel-ball-mastery.jpg" data-src="media/reels/reel-ball-mastery.mp4" aria-labelledby="reel-ball-mastery-h"></video>
+      <button class="reel-toggle" type="button" data-reel-toggle aria-label="Play 15 Minute Ball Mastery Session" hidden>
+        <span class="reel-toggle-icon" aria-hidden="true"></span>
+      </button>
+    </div>
+    <div class="reel-copy">
+      <h3 class="cond" id="reel-ball-mastery-h">15 Minute Ball Mastery Session</h3>
+      <p class="reel-badge">218K+ views &middot; 6K+ saves &middot; Instagram</p>
+      <p class="reel-caption">A full session you can do anywhere.</p>
+      <a class="reel-link" href="https://www.instagram.com/reel/DXE-jA_PqD3/" target="_blank" rel="noopener" aria-describedby="reel-ball-mastery-h">Watch on Instagram</a>
+    </div>
+  </article>
   <div class="reels">
-    <a class="reel" href="https://www.instagram.com/insightout.fc"><img src="media/thumb-1.jpg" alt="Close-up of a player&rsquo;s feet working a soccer ball beside a yellow training pole" width="640" height="1138" loading="lazy"><span>Instagram</span></a>
-    <a class="reel" href="https://www.tiktok.com/@insight.out.train"><img src="media/thumb-2.jpg" alt="Player standing over a soccer ball on a training field under a cloudy sky" width="640" height="1138" loading="lazy"><span>TikTok</span></a>
-    <a class="reel" href="https://www.youtube.com/@insightoutfc"><img src="media/thumb-3.jpg" alt="Player striking a soccer ball toward a wall on an open field" width="640" height="1138" loading="lazy"><span>YouTube</span></a>
+    <article class="reel-card" data-reel>
+      <div class="reel-media">
+        <video muted playsinline loop preload="none" poster="media/reels/reel-learn-to-juggle.jpg" data-src="media/reels/reel-learn-to-juggle.mp4" aria-labelledby="reel-learn-to-juggle-h"></video>
+        <button class="reel-toggle" type="button" data-reel-toggle aria-label="Play Learn to Juggle Like a Pro" hidden>
+          <span class="reel-toggle-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="reel-copy">
+        <h3 class="cond" id="reel-learn-to-juggle-h">Learn to Juggle Like a Pro</h3>
+        <p class="reel-badge">8.9K+ views &middot; Instagram</p>
+        <a class="reel-link" href="https://www.instagram.com/insightout.fc/" target="_blank" rel="noopener" aria-describedby="reel-learn-to-juggle-h">Watch on Instagram</a>
+      </div>
+    </article>
+    <article class="reel-card" data-reel>
+      <div class="reel-media">
+        <video muted playsinline loop preload="none" poster="media/reels/reel-midfield-turns.jpg" data-src="media/reels/reel-midfield-turns.mp4" aria-labelledby="reel-midfield-turns-h"></video>
+        <button class="reel-toggle" type="button" data-reel-toggle aria-label="Play 3 Must-Learn Turns for Midfielders" hidden>
+          <span class="reel-toggle-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="reel-copy">
+        <h3 class="cond" id="reel-midfield-turns-h">3 Must-Learn Turns for Midfielders</h3>
+        <p class="reel-badge">7.3K+ views &middot; YouTube</p>
+        <a class="reel-link" href="https://www.youtube.com/shorts/S3pNj-V8n1E" target="_blank" rel="noopener" aria-describedby="reel-midfield-turns-h">Watch on YouTube</a>
+      </div>
+    </article>
+    <article class="reel-card" data-reel>
+      <div class="reel-media">
+        <video muted playsinline loop preload="none" poster="media/reels/reel-flick-ups.jpg" data-src="media/reels/reel-flick-ups.mp4" aria-labelledby="reel-flick-ups-h"></video>
+        <button class="reel-toggle" type="button" data-reel-toggle aria-label="Play 5 Ways to Flick Up a Soccer Ball" hidden>
+          <span class="reel-toggle-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="reel-copy">
+        <h3 class="cond" id="reel-flick-ups-h">5 Ways to Flick Up a Soccer Ball</h3>
+        <p class="reel-badge">7.1K+ views &middot; YouTube</p>
+        <a class="reel-link" href="https://www.youtube.com/shorts/yJVzc30IqP4" target="_blank" rel="noopener" aria-describedby="reel-flick-ups-h">Watch on YouTube</a>
+      </div>
+    </article>
+    <article class="reel-card" data-reel>
+      <div class="reel-media">
+        <video muted playsinline loop preload="none" poster="media/reels/reel-cone-challenge.jpg" data-src="media/reels/reel-cone-challenge.mp4" aria-labelledby="reel-cone-challenge-h"></video>
+        <button class="reel-toggle" type="button" data-reel-toggle aria-label="Play 3 Cone Touch Challenge" hidden>
+          <span class="reel-toggle-icon" aria-hidden="true"></span>
+        </button>
+      </div>
+      <div class="reel-copy">
+        <h3 class="cond" id="reel-cone-challenge-h">3 Cone Touch Challenge</h3>
+        <a class="reel-link" href="https://www.tiktok.com/@insight.out.train/video/7708878072799366431" target="_blank" rel="noopener" aria-describedby="reel-cone-challenge-h">Watch on TikTok</a>
+      </div>
+    </article>
   </div>
 </div></section>
 
@@ -255,7 +329,12 @@
     </div>
   </div>
 </div>
-  <div class="story-goal" data-goal aria-hidden="true"></div>
+  <div class="story-goal" data-goal aria-hidden="true">
+    <div class="goal-effects">
+      <span class="goal-pulse"></span>
+      <span class="goal-caption"><span class="goal-title cond"><span>G</span><span>O</span><span>A</span><span>L</span></span></span>
+    </div>
+  </div>
 </section>
 </div>
 </main>
@@ -282,6 +361,7 @@
   <a class="btn ghost" href="tel:+15616391645">Call</a>
 </div>
 <script src="assets/signup.js" defer></script>
+<script src="assets/reels.js" defer></script>
 <script type="module" src="assets/journey.js"></script>
 </body>
 </html>

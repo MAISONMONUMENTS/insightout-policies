@@ -13,12 +13,52 @@ const ease = (x, start, end) => {
 const svgNS = 'http://www.w3.org/2000/svg';
 const viewAxis = new Vector3(0, 0, 1);
 const rollAxis = new Vector3(1, 0, 0);
-const cameraRestZ = 1400;
-const diveEnd = 0.66;
+const fullTurn = Math.PI * 2;
+const dockEnd = 0.05;
+const launchEnd = 0.3;
+const diveEnd = 0.55;
+const trailStart = 0.8;
+const tileRatio = 2.2;
+const bitmapTileRatio = 1.18;
+const mobileBitmapLimit = 4096;
+const desktopBitmapLimit = 6400;
+const animationTimeConstant = 96;
+const heroScreensPerSecond = 1.2;
+const maxScreensPerSecond = 3.5;
+const snapLagScreens = 0.75;
+const settleEpsilon = 0.05;
+const highlightRange = 60;
+const highlightDuration = 700;
 const revealTravel = 14;
 const goalBar = 0.2;
 const goalBase = 0.78;
 const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+
+function watchHeroVideo(template) {
+  let video;
+  let visible = false;
+  let active = false;
+  let covered = false;
+  const syncPlayback = () => {
+    if (visible && active && !covered && !document.hidden) video.play().catch(() => {});
+    else video.pause();
+  };
+  return (enabled, diveCovered = false) => {
+    active = enabled;
+    covered = diveCovered;
+    if (!video && active) {
+      video = template.content.firstElementChild.cloneNode(true);
+      template.before(video);
+      const observer = new IntersectionObserver(([entry]) => {
+        visible = entry.isIntersecting;
+        syncPlayback();
+      });
+      observer.observe(template.parentElement);
+      document.addEventListener('visibilitychange', syncPlayback);
+    }
+    if (video) syncPlayback();
+  };
+}
 
 function createShadow() {
   const tile = document.createElement('canvas');
@@ -84,9 +124,9 @@ function settleRoll(roll, settleStart, span, finishRoll) {
   return mix(settleStart, finishRoll, ease(t, 0, 1)) + advance;
 }
 
-function routeToGoal(stops, finish, radius) {
+function routeToGoal(stops, finish, radius, lead) {
   const clearance = radius + 14;
-  const path = [`M${stops[0].x},0`];
+  const path = [`M${stops[0].x},${-lead}`];
   for (let i = 1; i < stops.length; i++) {
     const a = stops[i - 1];
     const b = stops[i];
@@ -127,7 +167,7 @@ function addGoal(svg) {
   return {net, frame};
 }
 
-function drawGoal(goal, box, ripple) {
+function drawGoal(goal, box) {
   const {left, top, width, height} = box;
   // Three net surfaces in a shallow three-quarter view. Only the net flexes.
   const frontLeft = 0.1;
@@ -139,11 +179,7 @@ function drawGoal(goal, box, ripple) {
   const p = (x, y) => `${(left + x * width).toFixed(1)},${(top + y * height).toFixed(1)}`;
   const frontTop = u => p(mix(frontLeft, frontRight, u), goalBar);
   const frontBase = u => p(mix(frontLeft, frontRight, u), goalBase);
-  const back = (u, v) => {
-    const weight = Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
-    const offset = ripple * weight * Math.cos((u - 0.5) * 5 + (v - 0.55) * 5);
-    return p(mix(backLeft, backRight, u) + offset * 0.016, mix(rearBar, rearBase, v) + offset * 0.15);
-  };
+  const back = (u, v) => p(mix(backLeft, backRight, u), mix(rearBar, rearBase, v));
   const path = [];
   const columns = 13;
   const rows = 7;
@@ -166,94 +202,275 @@ function drawGoal(goal, box, ripple) {
     `M${frontTop(0)}L${back(0, 0)}L${back(1, 0)}M${back(0, 0)}L${back(0, 1)}L${back(1, 1)}M${frontBase(0)}L${back(0, 1)}`);
 }
 
-function showStoryFallback() {
-  document.documentElement.classList.remove('story-enabled');
-  document.documentElement.classList.add('story-fallback');
-}
+function ballPose(layout, scroll, progress) {
+  const {width, height, dockX, dockY, pinY, launchDiameter, diveDiameter, radius,
+    routeTop, routeLeft, points, goalScroll, settleStart, settleSpan, finishRoll} = layout;
+  const s = progress / height;
+  const dockOffset = dockX - width / 2;
+  if (s <= launchEnd) {
+    const launch = ease(s, dockEnd, launchEnd);
+    return {
+      x: mix(dockOffset, 0, launch),
+      y: (dockY - pinY) * (1 - launch),
+      diameter: mix(layout.dockDiameter, launchDiameter, launch),
+      rotation: fullTurn * launch,
+    };
+  }
+  if (s <= diveEnd) {
+    const push = ease(s, launchEnd, 0.5) * (1 - 0.04 * ease(s, 0.5, diveEnd));
+    return {x: 0, y: 0, diameter: mix(launchDiameter, diveDiameter, push), rotation: 0};
+  }
 
-function cropHeroBall(x, y, radius, width, height) {
-  // Retain the printed detail during the dive by drawing the visible crop.
-  // These bounds include the soft shadow at the ball's normal size.
-  const left = Math.max(0, x - radius * 1.2);
-  const top = Math.max(0, y - radius);
-  const right = Math.min(width, x + radius * 1.45);
-  const bottom = Math.min(height, y + radius * 1.2);
+  // The sticky pin follows native scrolling. Sample the lane at its actual
+  // page position, even when the animated roll is still catching up.
+  const routeY = Math.min(scroll, goalScroll) + pinY - routeTop;
+  const laneX = routeLeft + pointAtY(points, routeY).x - width / 2;
+  const handoff = trailStart * height;
+  if (progress < handoff) {
+    const pull = ease(s, diveEnd, trailStart);
+    return {
+      x: laneX * pull,
+      y: 0,
+      diameter: mix(mix(launchDiameter, diveDiameter, 0.96), radius * 2, pull),
+      rotation: 0,
+    };
+  }
+
+  const point = progress === handoff ? points[0] : pointAtY(points, progress + pinY - routeTop);
   return {
-    left, top,
-    width: Math.max(1, right - left),
-    height: Math.max(1, bottom - top),
-    ballX: x - left,
-    ballY: y - top,
+    x: laneX,
+    y: 0,
+    diameter: radius * 2,
+    rotation: 0,
+    roll: settleRoll(point.distance / radius, settleStart, settleSpan, finishRoll),
+    heading: point.heading,
   };
 }
 
-function verticalShift(element) {
-  const transform = getComputedStyle(element).transform;
-  return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
+function followScroll(progress, target, elapsed, height, inputDelta) {
+  const gap = target - progress;
+  const distance = Math.abs(gap);
+  if (inputDelta === undefined && (distance <= settleEpsilon || distance > snapLagScreens * height)) return target;
+
+  const speed = mix(heroScreensPerSecond, maxScreensPerSecond, ease(progress / height, trailStart, 1.15));
+  const maxStep = height * speed * elapsed / 1000;
+  const step = (inputDelta ?? gap) * -Math.expm1(-elapsed / animationTimeConstant);
+  return progress + clamp(step, -maxStep, maxStep);
 }
 
-function ballOverlapsCopy(x, y, radius, box) {
-  return x + radius + 4 > box.left && x - radius - 4 < box.right &&
-    y + radius + 4 > box.top && y - radius - 4 < box.bottom;
+function watchPasses(targets) {
+  const buttons = new Map();
+  for (const element of targets) {
+    // Move the visible content, leaving each link or button at its original
+    // hit box. For inline links, keep the existing word breaks.
+    if (element.matches('.btn, button, .reel, .more-link')) {
+      const visual = document.createElement(element.matches('.reel') ? 'div' : 'span');
+      visual.className = 'story-ball-action';
+      visual.append(...element.childNodes);
+      element.append(visual);
+    } else {
+      for (const node of [...element.childNodes]) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        const words = node.textContent.split(/(\s+)/);
+        node.replaceWith(...words.map(word => {
+          if (!word.trim()) return word;
+          const visual = document.createElement('span');
+          visual.className = 'story-ball-word';
+          visual.textContent = word;
+          return visual;
+        }));
+      }
+    }
+    buttons.set(element, {armed: true, alternate: false});
+  }
+  let observer;
+  let viewportHeight;
+  let pinnedY;
+  let previousY;
+
+  function pulse(element, state) {
+    if (!state.armed) return;
+    state.armed = false;
+    state.alternate = !state.alternate;
+    clearTimeout(state.timer);
+    element.classList.toggle('story-ball-nudge-alt', state.alternate);
+    element.classList.add('story-ball-nudge');
+    state.timer = setTimeout(() => element.classList.remove('story-ball-nudge', 'story-ball-nudge-alt'), highlightDuration);
+  }
+
+  function resize(pinY) {
+    const view = window.innerHeight;
+    if (observer && viewportHeight === view && pinnedY === pinY) return;
+    viewportHeight = view;
+    pinnedY = pinY;
+    observer?.disconnect();
+    const band = new IntersectionObserver(entries => {
+      if (observer !== band) return;
+      for (const entry of entries) {
+        const state = buttons.get(entry.target);
+        const inBand = previousY >= state.bandTop && previousY <= state.bandBottom;
+        if (entry.isIntersecting && entry.boundingClientRect.height > 0 && inBand) pulse(entry.target, state);
+      }
+    }, {rootMargin: `${highlightRange - pinY}px 0px ${pinY + highlightRange - view}px 0px`});
+    observer = band;
+    for (const element of buttons.keys()) band.observe(element);
+  }
+
+  function measure(scroll, layout) {
+    previousY = Math.min(Math.max(0, scroll), layout.goalScroll) + layout.pinY;
+    for (const [element, state] of buttons) {
+      const rect = element.getBoundingClientRect();
+      const visible = rect.height > 0 && !element.closest('[hidden], details:not([open])');
+      state.bandTop = visible ? rect.top + scroll - highlightRange : Infinity;
+      state.bandBottom = visible ? rect.bottom + scroll + highlightRange : Infinity;
+      state.height = rect.height;
+      if (!visible || previousY < state.bandTop - state.height || previousY > state.bandBottom + state.height) {
+        state.armed = true;
+      }
+    }
+    resize(layout.pinY);
+  }
+
+  function pass(scroll, layout) {
+    const y = Math.min(scroll, layout.goalScroll) + layout.pinY;
+    if (y === previousY) return;
+    for (const [element, state] of buttons) {
+      const {bandTop, bandBottom, height} = state;
+      // Check entry from either side, including flicks over the entire band
+      // between observer samples. Keep the pulse disarmed while nearby.
+      const crossed = (previousY < bandTop && y >= bandTop) || (previousY > bandBottom && y <= bandBottom);
+      if (crossed) pulse(element, state);
+      if (y < bandTop - height || y > bandBottom + height) state.armed = true;
+    }
+    previousY = y;
+  }
+
+  function disconnect() {
+    observer?.disconnect();
+    observer = undefined;
+    for (const [element, state] of buttons) {
+      clearTimeout(state.timer);
+      element.classList.remove('story-ball-nudge', 'story-ball-nudge-alt');
+      state.armed = true;
+    }
+  }
+
+  return {measure, resize, pass, disconnect};
 }
 
-function createSurface(canvas, context) {
-  const renderer = new WebGLRenderer({canvas, context, alpha: true, antialias: true});
+function startStory(elements, context, reducedMotion, setVideoActive) {
+  const {canvas, bitmap, rail, wrapper, logo, heroCopy, journey, svg, line, goalMarker, stops,
+    thresholds, maxViewport, footer, header} = elements;
+  const root = document.documentElement;
+  const renderer = new WebGLRenderer({canvas, context, alpha: true, antialias: false});
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = ACESFilmicToneMapping;
-  return {canvas, context, renderer, size: 0, ratio: 0, parkedLayout: undefined, lost: false};
-}
-
-function squareTile(x, y, size) {
-  const half = size / 2;
-  return {left: x - half, top: y - half, width: size, height: size, ballX: half, ballY: half};
-}
-
-function startStory(elements, [heroContext, journeyContext], reducedMotion) {
-  const {heroCanvas, journeyCanvas, hero, stage, heroCopy, ballHome, journey, svg, line, stops, goalMarker} = elements;
-  const root = document.documentElement;
-  const heroSurface = createSurface(heroCanvas, heroContext);
-  const journeySurface = createSurface(journeyCanvas, journeyContext);
-  const surfaces = [heroSurface, journeySurface];
-  const capabilities = surfaces.map(surface => surface.renderer.capabilities);
+  const [maxViewportWidth, maxViewportHeight] = context.getParameter(context.MAX_VIEWPORT_DIMS);
+  const maxBufferSize = context.getParameter(context.MAX_RENDERBUFFER_SIZE);
+  const camera = new OrthographicCamera(-tileRatio, tileRatio, tileRatio, -tileRatio, 0.1, 20);
+  camera.position.z = 10;
   const scene = new Scene();
-  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 2800);
-  const logoPixels = Math.max(
-    Math.min(window.screen.width, window.screen.height),
-    Math.min(root.clientWidth, window.innerHeight),
-  ) * pixelRatio();
   const ball = createFootball({
     restPose: new Quaternion().setFromEuler(new Euler(0.33, -0.39, 0.19)),
-    anisotropy: Math.max(1, Math.min(...capabilities.map(caps => caps.getMaxAnisotropy()))),
-    logoPixels,
-    maxTextureSize: Math.min(...capabilities.map(caps => caps.maxTextureSize)),
+    anisotropy: Math.max(1, renderer.capabilities.getMaxAnisotropy()),
+    logoPixels: Math.min(mobileBitmapLimit, Math.min(root.clientWidth, thresholds.offsetHeight) * pixelRatio()),
+    maxTextureSize: renderer.capabilities.maxTextureSize,
   });
   const {logoFacingPose, logoRadius} = ball.userData;
   const spin = new Quaternion();
-  const header = document.querySelector('.nav');
-  const quickActions = document.querySelector('.stickybar');
   const shadow = createShadow();
+  shadow.position.set(0.14, -0.85, -2);
+  shadow.scale.set(2.08, 0.64, 1);
   scene.add(ball, shadow);
   lightFootball(scene);
+
+  // The printed ring uses only part of the ball. Size the capture for its
+  // actual zoom at capped DPR, then release the large WebGL drawing buffer.
+  const divePrintPixels = Math.min(root.clientWidth, thresholds.offsetHeight) * 0.9 * pixelRatio();
+  const bitmapLimit = matchMedia('(pointer: fine)').matches ? desktopBitmapLimit : mobileBitmapLimit;
+  let captureSize = Math.min(bitmapLimit, maxViewportWidth, maxViewportHeight, maxBufferSize,
+    Math.max(1400, Math.ceil(divePrintPixels * bitmapTileRatio / logoRadius)));
+  const capture = bitmap.getContext('2d');
+  if (!capture) {
+    renderer.dispose();
+    return;
+  }
+  const bitmapCamera = new OrthographicCamera(-bitmapTileRatio, bitmapTileRatio,
+    bitmapTileRatio, -bitmapTileRatio, 0.1, 20);
+  bitmapCamera.position.z = camera.position.z;
+  ball.quaternion.copy(logoFacingPose);
+  shadow.material.opacity = 0.93;
+
+  function captureBitmap(size) {
+    try {
+      bitmap.width = bitmap.height = size;
+      renderer.setDrawingBufferSize(size, size, 1);
+      if (context.drawingBufferWidth < size || context.drawingBufferHeight < size) return false;
+      renderer.render(scene, bitmapCamera);
+      capture.drawImage(canvas, 0, 0);
+      const centre = Math.floor(size / 2);
+      return capture.getImageData(centre, centre, 1, 1).data[3] > 0;
+    } catch {
+      return false;
+    }
+  }
+  if (!captureBitmap(captureSize)) {
+    if (captureSize <= mobileBitmapLimit || context.isContextLost() || !captureBitmap(mobileBitmapLimit)) {
+      renderer.dispose();
+      bitmap.width = bitmap.height = canvas.width = canvas.height = 1;
+      return;
+    }
+    captureSize = mobileBitmapLimit;
+  }
+  const bitmapCssSize = captureSize / pixelRatio();
+  bitmap.style.width = bitmap.style.height = `${bitmapCssSize}px`;
+
   const goal = addGoal(svg);
-  let frame = 0;
-  let layoutDirty = true;
   let layout;
+  let progress;
+  let frame = 0;
+  let previousTime;
+  let previousScroll;
+  let inputTarget;
+  let followInputUntil = 0;
   let enabled = false;
+  let contextLost = false;
   let renderFailed = false;
+  let previousPose;
+  let backingSize = 0;
+  let previousRoll;
+  let previousHeading;
+  let rolling = false;
+  let diveCovered = false;
+  let logoReleased = false;
+  let logoReturned = false;
+  let scored = false;
+  let inNet = false;
+  let revealObserver;
+  const highlights = watchPasses(journey.querySelectorAll('[data-stop] :is(a[href], button, .btn)'));
 
   function measure() {
-    const width = root.clientWidth;
-    const height = window.innerHeight;
+    if (!enabled) return;
     const scroll = window.scrollY;
-    const phone = width <= 760;
-    const routeRect = journey.getBoundingClientRect();
-    const routeTop = routeRect.top + scroll;
+    const width = root.clientWidth;
+    const height = thresholds.getBoundingClientRect().height;
+    const previousHeight = layout?.height;
+    const tallHeight = maxViewport.getBoundingClientRect().height;
+    if (!revealObserver || height !== layout?.height) observeReveals(height);
+    const pinY = height * 0.48;
+    const headerHeight = header.getBoundingClientRect().height;
+    if (headerHeight !== layout?.headerHeight) {
+      root.style.setProperty('--story-nav-height', `${headerHeight}px`);
+    }
+
+    const dock = logo.getBoundingClientRect();
+    const route = journey.getBoundingClientRect();
+    const routeTop = route.top + scroll;
     const radius = Number.parseFloat(getComputedStyle(journey).getPropertyValue('--story-ball-diameter')) / 2;
     const goalRect = goalMarker.getBoundingClientRect();
     const goalBox = {
-      left: goalRect.left - routeRect.left,
-      top: goalRect.top - routeRect.top,
+      left: goalRect.left - route.left,
+      top: goalRect.top - route.top,
       width: goalRect.width,
       height: goalRect.height,
     };
@@ -261,378 +478,319 @@ function startStory(elements, [heroContext, journeyContext], reducedMotion) {
       x: goalBox.left + goalBox.width / 2,
       y: goalBox.top + goalBox.height * (goalBar + goalBase) / 2,
     };
-    const stopBoxes = stops.map(({lane, reveal}) => {
-      const {left, width} = lane.getBoundingClientRect();
-      const box = reveal.getBoundingClientRect();
-      const shift = verticalShift(reveal);
+    const stopBoxes = stops.map(({section, lane, reveal}) => {
+      const laneBox = lane.getBoundingClientRect();
+      const copy = reveal.getBoundingClientRect();
+      // These offsets come from layout, so reveal transitions can't move the route.
+      const top = section.offsetTop + reveal.offsetTop;
       return {
-        x: left + width / 2 - routeRect.left,
-        left: box.left - routeRect.left,
-        right: box.right - routeRect.left,
-        top: box.top - routeRect.top - shift,
-        bottom: box.bottom - routeRect.top - shift,
-        reveal,
+        x: laneBox.left + laneBox.width / 2 - route.left,
+        left: copy.left - route.left,
+        right: copy.right - route.left,
+        top,
+        bottom: top + reveal.offsetHeight,
       };
     });
 
-    svg.setAttribute('viewBox', `0 0 ${routeRect.width} ${routeRect.height}`);
-    line.setAttribute('d', routeToGoal(stopBoxes, finish, radius));
-    drawGoal(goal, goalBox, 0);
-
+    const footerEnd = footer.getBoundingClientRect().bottom + scroll;
+    const lead = Math.max(0, routeTop - pinY - trailStart * height);
+    svg.style.setProperty('--story-route-lead', `${lead}px`);
+    svg.setAttribute('viewBox', `0 ${-lead} ${route.width} ${route.height + lead}`);
+    line.setAttribute('d', routeToGoal(stopBoxes, finish, radius, lead));
+    drawGoal(goal, goalBox);
     const points = sampleRollingPath(line);
-    const heroRect = hero.getBoundingClientRect();
-    const stageRect = stage.getBoundingClientRect();
-    const home = ballHome.getBoundingClientRect();
-    const copyRect = heroCopy.getBoundingClientRect();
-    const copyShift = verticalShift(heroCopy);
-    const heroCopyBox = {
-      left: copyRect.left - stageRect.left,
-      right: copyRect.right - stageRect.left,
-      top: copyRect.top - stageRect.top - copyShift,
-      bottom: copyRect.bottom - stageRect.top - copyShift,
-    };
-    const maxScroll = root.scrollHeight - height;
-    const heroStart = heroRect.top + scroll;
-    const landingFocus = height * (phone ? 0.48 : 0.53);
-    const heroEnd = routeTop - landingFocus;
-    const endScroll = Math.min(maxScroll - 18, routeTop + finish.y - landingFocus);
-    const runupSpan = Math.max(1, Math.min(radius, (heroEnd - heroStart) * (1 - diveEnd)));
-    const entryRoll = runupSpan / (2 * radius);
-    const journeyAngle = points.at(-1).distance / radius;
-    const settleSpan = Math.min(journeyAngle, 2 * Math.PI);
-    const settleStart = entryRoll + journeyAngle - settleSpan;
-    const finishRoll = Math.max(1, Math.round((entryRoll + journeyAngle) / Math.PI)) * Math.PI;
-    const overlay = (phone ? quickActions : header)?.getBoundingClientRect().height || 0;
-    const navClearance = phone ? 0 : overlay;
-    const entryBleed = Math.ceil(radius * 1.25);
-    stage.style.setProperty('--story-nav-clearance', `${navClearance}px`);
-    stage.style.setProperty('--story-entry-bleed', `${entryBleed}px`);
-    journey.style.setProperty('--story-entry-bleed', `${entryBleed}px`);
-    journey.style.setProperty('--story-anchor-top', `${height}px`);
-    // Fill the available width or height while keeping the ring in view.
-    const diveY = (height + (phone ? -overlay : overlay)) / 2;
-    const closeDiameter = Math.min(width, Math.max(1, height - overlay));
-    const closeRadius = closeDiameter * 0.49 / logoRadius;
-    const firstCopyEntry = (routeTop + stopBoxes[0].top - height - heroStart) /
-      Math.max(heroEnd - heroStart, 1);
-    const clearCopyBy = clamp(firstCopyEntry, diveEnd + 0.001, 1);
-    const homeX = home.left + home.width / 2;
-    const homeY = home.top + home.height / 2 - stageRect.top;
-    const homeRadius = Math.min(home.width, home.height) * 0.48;
-    const heroRestTile = cropHeroBall(homeX - stageRect.left, homeY - navClearance, homeRadius,
-      stageRect.width, stageRect.height + entryBleed - navClearance);
-    const journeySize = Math.ceil(radius * 4.4);
-    const start = points[0].point;
-    return {
-      width, height, routeTop, routeLeft: routeRect.left, heroStart, heroEnd, phone,
-      homeX, homeY, homeRadius, heroRestTile, journeyStartTile: squareTile(start.x, start.y, journeySize),
-      stageLeft: stageRect.left, stageWidth: stageRect.width, stageHeight: stageRect.height, heroCopyBox,
-      navClearance, entryBleed, ratio: pixelRatio(),
-      // Give desktop close-ups more print detail while keeping the largest
-      // backing surface well below the old full-screen allocation.
-      heroSize: Math.min(phone ? 420 : 768, Math.floor(Math.min(width, height) * (phone ? 1 : 0.8))),
-      journeySize,
-      diveY, closeRadius, clearCopyBy, goalBox, endScroll, finish, stopBoxes, points, radius,
-      landingFocus, runupSpan, entryRoll, settleStart, settleSpan, finishRoll,
-    };
-  }
+    const goalPageY = routeTop + finish.y;
+    const goalScroll = goalPageY - pinY;
+    // The zero-height pin releases exactly at the net. Cover any missing
+    // space after the footer on a tall viewport so that release is reachable.
+    rail.style.height = `${goalPageY}px`;
+    const tail = Math.max(0, goalScroll + tallHeight - footerEnd + 2);
+    root.style.setProperty('--story-tail', `${tail}px`);
 
-  function setBallPose(size, zoom, heading, roll, width) {
-    ball.scale.setScalar(size / zoom);
-    // Steering turns the axle with the line. The distance-driven spin carries
-    // both prints past the camera along its rolling plane.
-    ball.quaternion.setFromAxisAngle(viewAxis, heading)
-      .multiply(spin.setFromAxisAngle(rollAxis, roll))
-      .multiply(logoFacingPose);
-    const shadowStrength = 1 - ease(size, width * 0.22, width * 0.46);
-    shadow.position.set(size * 0.14 / zoom, -size * 0.85 / zoom, -900);
-    shadow.scale.set(size * 2.6 / zoom, size * 0.64 / zoom, 1);
-    shadow.material.opacity = shadowStrength * 0.93;
-  }
-
-  function renderBall(surface, tile, size, ratio, zoom, cameraZ) {
-    const {canvas, renderer} = surface;
-    if (surface.size !== size || surface.ratio !== ratio) {
-      renderer.setDrawingBufferSize(size, size, ratio);
-      canvas.style.width = canvas.style.height = `${size}px`;
-      surface.size = size;
-      surface.ratio = ratio;
+    const trailAngle = points.at(-1).distance / radius;
+    const settleSpan = Math.min(trailAngle, fullTurn);
+    const ratio = pixelRatio();
+    const tileSize = radius * 2 * tileRatio;
+    const nextBackingSize = Math.min(maxViewportWidth, maxViewportHeight, maxBufferSize, Math.ceil(tileSize * ratio));
+    if (width !== layout?.width) rail.style.setProperty('--story-width', `${width}px`);
+    if (radius !== layout?.radius) wrapper.style.setProperty('--story-roll-size', `${tileSize}px`);
+    if (nextBackingSize !== backingSize) {
+      renderer.setDrawingBufferSize(nextBackingSize, nextBackingSize, 1);
+      backingSize = nextBackingSize;
+      previousRoll = undefined;
     }
-    const translate = `translate3d(${tile.left}px, ${tile.top}px, 0)`;
-    canvas.style.transform = `${translate} scale(${tile.width / size}, ${tile.height / size})`;
-
-    // The shared scene stays centered at the ball. Each canvas has its own crop.
-    camera.position.z = cameraZ;
-    camera.left = -tile.ballX / zoom;
-    camera.right = camera.left + tile.width / zoom;
-    camera.top = tile.ballY / zoom;
-    camera.bottom = camera.top - tile.height / zoom;
-    camera.updateProjectionMatrix();
-    renderer.render(scene, camera);
-    surface.parkedLayout = undefined;
+    layout = {
+      width, height, headerHeight, pinY, ratio, routeTop, routeLeft: route.left, radius,
+      dockX: dock.left + dock.width / 2, dockY: dock.top + dock.height / 2,
+      dockDiameter: Math.min(dock.width, dock.height),
+      launchDiameter: Math.min(width * 0.34, height * 0.56),
+      diveDiameter: 0.9 * Math.min(width, height) / logoRadius,
+      goalScroll, points,
+      settleStart: trailAngle - settleSpan,
+      settleSpan,
+      finishRoll: Math.round(trailAngle / Math.PI) * Math.PI,
+    };
+    if (progress !== undefined) {
+      if (height !== previousHeight && progress <= trailStart * previousHeight) {
+        progress *= height / previousHeight;
+      }
+      progress = Math.min(progress, goalScroll);
+    }
+    highlights.measure(scroll, layout);
+    queueDraw();
   }
 
-  function renderParkedBall(surface, tile, size, radius, roll, hidden) {
-    if (surface.parkedLayout === layout && (hidden || !surface.canvas.hasAttribute('data-handoff-hidden'))) return;
-    setBallPose(radius, 1, 0, roll, layout.width);
-    renderBall(surface, tile, size, layout.ratio, 1, cameraRestZ);
-    surface.parkedLayout = layout;
+  function updateGoal(scroll) {
+    const reached = scroll >= layout.goalScroll - 0.5;
+    if (inNet !== reached) {
+      inNet = reached;
+      root.classList.toggle('story-in-net', inNet);
+    }
+    if (reached && !scored && progress >= layout.goalScroll - 0.5) {
+      scored = true;
+      root.classList.add('story-scored');
+    } else if (scored && scroll <= layout.goalScroll - layout.height) {
+      scored = false;
+      root.classList.remove('story-scored');
+    }
   }
 
-  function draw() {
+  function updateHero(s) {
+    const released = s > dockEnd;
+    const returned = s >= 0.12;
+    const covered = s > launchEnd && s < diveEnd;
+    if (released !== logoReleased) {
+      logoReleased = released;
+      root.classList.toggle('story-logo-released', released);
+    }
+    if (returned !== logoReturned) {
+      logoReturned = returned;
+      root.classList.toggle('story-logo-returned', returned);
+    }
+    if (covered !== diveCovered) {
+      diveCovered = covered;
+      root.classList.toggle('story-dive-covered', covered);
+      setVideoActive(true, covered);
+    }
+  }
+
+  function draw(now) {
     frame = 0;
-    if (!enabled) return;
-    if (layoutDirty) {
-      layout = measure();
-      layoutDirty = false;
+    if (!enabled || !layout) return;
+
+    // Scroll is sampled throughout momentum and while the animation catches up.
+    // All viewport, element and path geometry comes from measure().
+    const scroll = Math.max(0, window.scrollY);
+    highlights.pass(scroll, layout);
+    const target = Math.min(scroll, layout.goalScroll);
+    const delta = target - Math.min(previousScroll ?? scroll, layout.goalScroll);
+    previousScroll = scroll;
+    const elapsed = previousTime === undefined ? 1000 / 60 : clamp(now - previousTime, 0, 50);
+    progress ??= target;
+    // A reversal can leave the raw target on the old side of the ball. Smooth
+    // toward the signed input step, including between wheel/touch samples.
+    if (delta) {
+      if (delta * (target - progress) < 0) {
+        inputTarget = clamp(progress + delta, 0, layout.goalScroll);
+        followInputUntil = now + animationTimeConstant;
+      } else {
+        followInputUntil = 0;
+      }
     }
-
-    const {width, height, phone, heroStart, heroEnd, routeTop, routeLeft, homeX, homeY,
-      homeRadius, diveY, closeRadius, clearCopyBy, radius, landingFocus, stopBoxes, finish, endScroll,
-      goalBox, points, runupSpan, entryRoll, settleStart, settleSpan, finishRoll, stageLeft, stageWidth,
-      stageHeight, heroCopyBox, heroRestTile, journeyStartTile, navClearance, entryBleed, heroSize,
-      journeySize, ratio} = layout;
-    const scroll = window.scrollY;
-    const viewportHeight = window.innerHeight;
-    const first = stopBoxes[0];
-    const time = clamp((scroll - heroStart) / Math.max(heroEnd - heroStart, 1));
-    const heroFocused = Boolean(heroCopy.querySelector(':focus-visible'));
-    const fade = heroFocused ? 0 : ease(time, 0.11, 0.29);
-    heroCopy.style.setProperty('--hero-opacity', 1 - fade);
-    heroCopy.style.setProperty('--hero-shift', `${-28 * fade}px`);
-    heroCopy.style.pointerEvents = fade >= 0.98 ? 'none' : '';
-
-    let size;
-    let roll;
-    let heading = 0;
-    let ripple = 0;
-    let zoom = 1;
-    let cameraZ = cameraRestZ;
-    let x;
-    let y;
-    const inHero = scroll < heroEnd;
-    const boundary = routeTop - scroll;
-    // Match CSS sticky positioning without reading layout on a scroll frame.
-    const stageTop = Math.min(Math.max(0, heroStart - scroll), boundary - stageHeight);
-    if (inHero) {
-      const center = heroFocused ? 0 : ease(time, 0.29, 0.41);
-      const dive = heroFocused ? 0 : ease(time, 0.41, diveEnd);
-      const land = ease(time, diveEnd, 1);
-      const runup = clamp(1 - (heroEnd - scroll) / runupSpan);
-      const runupDistance = runupSpan * runup ** 2 / 2;
-      const startY = homeY + stageTop;
-      x = mix(mix(homeX, width / 2, center), first.x + routeLeft, land);
-      y = mix(mix(startY, diveY, center), boundary + runupDistance - runupSpan / 2, land);
-      size = mix(mix(homeRadius, closeRadius, dive), radius, land);
-      roll = runupDistance / radius;
-
-      // The orthographic zoom supplies magnification during the push.
-      cameraZ = mix(mix(cameraRestZ, homeRadius + 1, dive), cameraRestZ, land);
-      zoom = mix(mix(1, closeRadius / Math.max(1, homeRadius), dive), 1, land);
-
-      // Begin clearing the first text panel before it enters the viewport.
-      const firstTop = routeTop + first.top - scroll;
-      const routeX = x - routeLeft;
-      const dx = Math.max(first.left - routeX, routeX - first.right, 0);
-      const dy = Math.max(firstTop - y, 0);
-      const clearance = Math.max(radius, Math.hypot(dx, dy) - 14);
-      size = mix(size, Math.min(size, clearance), ease(time, diveEnd, clearCopyBy));
-    } else {
-      // Preserve the usual viewport tracking through the main story. If the
-      // goal is low on a short screen, ease toward its final on-screen position.
-      const naturalEnd = routeTop + finish.y - landingFocus;
-      const extra = naturalEnd - endScroll;
-      const finishProgress = ease(scroll, endScroll - height * 0.85, endScroll);
-      const routeY = clamp(scroll - heroEnd + extra * finishProgress, 0, finish.y);
-      const point = pointAtY(points, routeY);
-      x = point.x + routeLeft;
-      y = point.y + boundary;
-      size = radius;
-      const endDistance = points.at(-1).distance;
-      // The final bend can still be turning as the ball reaches the net.
-      const settleHeading = ease(point.distance, endDistance - radius / 4, endDistance);
-      heading = point.heading * (1 - settleHeading);
-      roll = settleRoll(entryRoll + point.distance / radius, settleStart, settleSpan, finishRoll);
-      const impact = ease(routeY, finish.y - radius * 1.4, finish.y);
-      ripple = Math.sin(impact * Math.PI * 3) * impact * (1 - impact) * 3;
-    }
-
-    for (const stop of stopBoxes) {
-      const contact = scroll + landingFocus - routeTop - stop.top;
-      const progress = ease(contact, -height * (phone ? 0.32 : 0.3), height * 0.12);
-      stop.reveal.style.setProperty('--story-opacity', mix(0.8, 1, progress));
-      stop.reveal.style.setProperty('--story-shift', `${mix(revealTravel, 0, progress)}px`);
-    }
-
-    if (goalBox.top + routeTop - scroll < height && goalBox.top + goalBox.height + routeTop - scroll > 0) {
-      drawGoal(goal, goalBox, ripple);
-    }
-
-    const localX = x - stageLeft;
-    const localY = y - stageTop;
-    const overlapsCopy = ballOverlapsCopy(localX, localY, size, heroCopyBox);
-    const splitHandoff = scroll >= heroEnd - runupSpan && boundary > 0 &&
-      Math.abs(stageTop + stageHeight - boundary) < 0.5 &&
-      !(heroFocused && overlapsCopy) && surfaces.every(surface => !surface.context.isContextLost());
-    // The parked pixels can only make a second ball while their section is
-    // also in view. On desktop the opaque header covers the top clearance.
-    const parkedHeroBottom = stageTop + navClearance + heroRestTile.top + heroRestTile.height;
-    const hideParkedHero = !inHero && !splitHandoff && stageTop + stageHeight > 0 &&
-      parkedHeroBottom > navClearance;
-    const hideParkedJourney = inHero && !splitHandoff && boundary - entryBleed < viewportHeight;
+    const inputDelta = now < followInputUntil
+      ? Math.min(inputTarget, layout.goalScroll) - progress
+      : undefined;
+    progress = followScroll(progress, target, elapsed, layout.height, inputDelta);
+    const {x, y, diameter, rotation, roll, heading} = ballPose(layout, scroll, progress);
+    const isRolling = roll !== undefined;
+    const scale = isRolling ? 1 : diameter * bitmapTileRatio / bitmapCssSize;
     try {
-      setBallPose(size, zoom, heading, roll, width);
-      if (inHero || splitHandoff) {
-        const tile = splitHandoff
-          ? cropHeroBall(localX, y, size, stageWidth, viewportHeight)
-          : cropHeroBall(localX, localY - navClearance, size, stageWidth,
-            stageHeight + entryBleed - navClearance);
-        if (splitHandoff) tile.top -= Math.max(0, stageTop + navClearance);
-        heroCanvas.toggleAttribute('data-copy-overlap', overlapsCopy);
-        renderBall(heroSurface, tile, heroSize, ratio, zoom, cameraZ);
+      if (isRolling && (!rolling || roll !== previousRoll || heading !== previousHeading)) {
+        ball.quaternion.setFromAxisAngle(viewAxis, heading)
+          .multiply(spin.setFromAxisAngle(rollAxis, roll))
+          .multiply(logoFacingPose);
+        renderer.render(scene, camera);
+        previousRoll = roll;
+        previousHeading = heading;
       }
-      if (!inHero || splitHandoff) {
-        const anchorTop = splitHandoff ? Math.max(height, boundary) : boundary;
-        const tile = squareTile(x - routeLeft, y - anchorTop, journeySize);
-        renderBall(journeySurface, tile, journeySize, ratio, zoom, cameraZ);
+      if (isRolling !== rolling) {
+        rolling = isRolling;
+        wrapper.classList.toggle('story-rolling', rolling);
       }
-      if (!inHero && !splitHandoff) {
-        heroCanvas.toggleAttribute('data-copy-overlap',
-          ballOverlapsCopy(homeX - stageLeft, homeY, homeRadius, heroCopyBox));
-        renderParkedBall(heroSurface, heroRestTile, heroSize, homeRadius, 0, hideParkedHero);
+      if (!previousPose || x !== previousPose.x || y !== previousPose.y ||
+          scale !== previousPose.scale || rotation !== previousPose.rotation) {
+        wrapper.style.transform = `translate3d(${x}px,${y}px,0) scale(${scale}) rotateZ(${rotation}rad)`;
+        previousPose = {x, y, scale, rotation};
       }
-      if (inHero && !splitHandoff) {
-        renderParkedBall(journeySurface, journeyStartTile, journeySize, radius, entryRoll, hideParkedJourney);
-      }
+      updateHero(progress / layout.height);
+      updateGoal(scroll);
     } catch {
       renderFailed = true;
       toggle();
-      return;
     }
-
-    const incoming = inHero ? heroSurface : journeySurface;
-    if (incoming.context.isContextLost()) return;
-
-    // During the handoff both sticky anchors keep the matching poses in view
-    // while the section boundary moves, even before the next scroll frame.
-    heroCanvas.toggleAttribute('data-handoff-hidden', hideParkedHero);
-    journeyCanvas.toggleAttribute('data-handoff-hidden', hideParkedJourney);
-    root.classList.toggle('story-handoff-overlap', splitHandoff);
-    stage.classList.toggle('story-stage-active', inHero);
+    if (progress !== target) {
+      previousTime = now;
+      queueDraw();
+    } else {
+      previousTime = undefined;
+    }
   }
 
   function queueDraw() {
-    if (enabled && !frame) frame = requestAnimationFrame(draw);
+    if (enabled && !frame && !document.hidden) frame = requestAnimationFrame(draw);
   }
 
-  function reflow() {
-    layoutDirty = true;
+  function onScroll() {
+    if (enabled && layout) highlights.pass(Math.max(0, window.scrollY), layout);
     queueDraw();
   }
 
   function onResize() {
-    // Mobile browser controls can change the visible area without changing
-    // the choreography. Recheck the overlap using the current viewport.
-    if (layout && root.clientWidth === layout.width && pixelRatio() === layout.ratio &&
-        Math.abs(window.innerHeight - layout.height) < 120) {
-      queueDraw();
-      return;
-    }
-    reflow();
+    // CSS sizes are observed separately. A browser toolbar can dispatch
+    // resize without changing those sizes or the device pixel ratio.
+    if (layout && layout.ratio !== pixelRatio()) measure();
+    else if (layout) highlights.resize(layout.pinY);
+    queueDraw();
   }
+
+  function syncScrollPosition() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+    previousTime = previousScroll = progress = undefined;
+    followInputUntil = 0;
+    measure();
+  }
+
+  const thresholdNodes = thresholds.querySelectorAll('[data-story-threshold]');
+  const thresholdObserver = new IntersectionObserver(entries => {
+    if (!enabled) return;
+    for (const entry of entries) {
+      root.classList.toggle(`story-${entry.target.dataset.storyThreshold}`, !entry.isIntersecting);
+    }
+  });
+  function observeReveals(height) {
+    revealObserver?.disconnect();
+    revealObserver = new IntersectionObserver(entries => {
+      if (!enabled) return;
+      for (const entry of entries) {
+        const passed = entry.boundingClientRect.top < 0;
+        entry.target.classList.toggle('story-visible', entry.isIntersecting || passed);
+      }
+    }, {rootMargin: `0px 0px -${Math.round(height * 0.28)}px 0px`});
+    for (const {reveal} of stops) revealObserver.observe(reveal);
+  }
+  const resizeObserver = new ResizeObserver(measure);
 
   function toggle() {
-    const shouldEnable = !reducedMotion.matches && !renderFailed && surfaces.every(surface => !surface.lost);
+    const shouldEnable = !reducedMotion.matches && !renderFailed && !contextLost;
     if (enabled === shouldEnable) return;
     enabled = shouldEnable;
+    root.classList.toggle('story-enabled', enabled);
+    setVideoActive(enabled);
     if (enabled) {
-      root.classList.remove('story-fallback');
-      root.classList.add('story-enabled');
-      reflow();
+      for (const node of thresholdNodes) thresholdObserver.observe(node);
+      for (const node of [header, thresholds, maxViewport, journey, goalMarker, footer, ...stops.map(stop => stop.section)]) {
+        resizeObserver.observe(node);
+      }
+      measure();
+      // Paint a valid dock or restored scroll pose before revealing the rail.
+      cancelAnimationFrame(frame);
+      draw(performance.now());
     } else {
-      showStoryFallback();
-      for (const {canvas} of surfaces) canvas.removeAttribute('data-handoff-hidden');
-      root.classList.remove('story-handoff-overlap');
+      thresholdObserver.disconnect();
+      revealObserver?.disconnect();
+      revealObserver = undefined;
+      resizeObserver.disconnect();
+      highlights.disconnect();
       cancelAnimationFrame(frame);
       frame = 0;
-      heroCopy.style.removeProperty('--hero-opacity');
-      heroCopy.style.removeProperty('--hero-shift');
-      heroCopy.style.removeProperty('pointer-events');
-      for (const {reveal} of stops) {
-        reveal.style.removeProperty('--story-opacity');
-        reveal.style.removeProperty('--story-shift');
-      }
+      previousTime = previousScroll = previousPose = progress = undefined;
+      followInputUntil = 0;
+      layout = undefined;
+      root.style.removeProperty('--story-nav-height');
+      root.style.removeProperty('--story-tail');
+      root.classList.remove('story-scored', 'story-in-net', 'story-dive-covered',
+        'story-logo-released', 'story-logo-returned');
+      scored = inNet = diveCovered = logoReleased = logoReturned = false;
     }
   }
 
-  window.addEventListener('scroll', queueDraw, {passive: true});
+  window.addEventListener('scroll', onScroll, {passive: true});
+  window.addEventListener('touchmove', queueDraw, {passive: true});
+  window.addEventListener('wheel', queueDraw, {passive: true});
   window.addEventListener('resize', onResize, {passive: true});
-  window.addEventListener('pageshow', reflow);
-  heroCopy.addEventListener('focusin', queueDraw);
-  heroCopy.addEventListener('focusout', queueDraw);
+  window.addEventListener('load', syncScrollPosition, {once: true});
+  window.addEventListener('pageshow', syncScrollPosition);
+  if ('onscrollend' in document) document.addEventListener('scrollend', onScroll, {passive: true});
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      previousTime = undefined;
+    } else {
+      onScroll();
+    }
+  });
+  heroCopy.addEventListener('focusin', event => {
+    root.classList.toggle('story-copy-focused', event.target.matches(':focus-visible'));
+  });
+  heroCopy.addEventListener('focusout', event => {
+    if (!heroCopy.contains(event.relatedTarget)) root.classList.remove('story-copy-focused');
+  });
   reducedMotion.addEventListener('change', toggle);
-
-  const resizeObserver = new ResizeObserver(reflow);
-  for (const element of [hero, stage, ballHome, journey, goalMarker, ...stops.map(stop => stop.reveal)]) {
-    resizeObserver.observe(element);
-  }
-  for (const surface of surfaces) {
-    surface.canvas.addEventListener('webglcontextlost', event => {
-      event.preventDefault();
-      surface.lost = true;
-      toggle();
-    });
-    surface.canvas.addEventListener('webglcontextrestored', () => {
-      surface.lost = false;
-      surface.size = 0;
-      surface.parkedLayout = undefined;
-      toggle();
-    });
-  }
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    contextLost = true;
+    toggle();
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    contextLost = false;
+    backingSize = 0;
+    toggle();
+  });
   toggle();
 }
 
 const elements = {
-  heroCanvas: document.getElementById('story-hero-canvas'),
-  journeyCanvas: document.getElementById('story-journey-canvas'),
-  hero: document.getElementById('story-hero'),
-  stage: document.querySelector('[data-hero-stage]'),
+  canvas: document.getElementById('story-ball'),
+  bitmap: document.getElementById('story-ball-bitmap'),
+  rail: document.querySelector('.ball-rail'),
+  wrapper: document.querySelector('.ball-wrapper'),
+  logo: document.querySelector('.story-logo'),
   heroCopy: document.querySelector('[data-hero-copy]'),
-  ballHome: document.querySelector('[data-ball-home]'),
   journey: document.getElementById('journey'),
   svg: document.getElementById('story-route'),
   line: document.getElementById('pitch-line'),
   goalMarker: document.querySelector('[data-goal]'),
+  thresholds: document.querySelector('.story-thresholds'),
+  maxViewport: document.querySelector('.story-max-viewport'),
+  footer: document.querySelector('footer'),
+  header: document.querySelector('.nav'),
   stops: [...document.querySelectorAll('[data-stop]')].map(section => ({
+    section,
     lane: section.querySelector('[data-lane]'),
     reveal: section.querySelector('[data-reveal]'),
   })),
 };
 
-if (Object.values(elements).every(Boolean) && elements.stops.length > 1 &&
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const heroVideo = document.getElementById('story-video');
+const setVideoActive = heroVideo && 'IntersectionObserver' in window ? watchHeroVideo(heroVideo) : () => {};
+
+if ('ResizeObserver' in window && 'IntersectionObserver' in window &&
+    Object.values(elements).every(Boolean) && elements.stops.length > 1 &&
     elements.stops.every(({lane, reveal}) => lane && reveal)) {
-  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
-  // Probe before constructing Three's renderer so unsupported devices do not
-  // report a GL initialization error or acquire any animation state.
   function initialize() {
     if (reducedMotion.matches) return;
     reducedMotion.removeEventListener('change', initialize);
     try {
-      const contexts = [elements.heroCanvas, elements.journeyCanvas].map(canvas =>
-        canvas.getContext('webgl2', {alpha: true, antialias: true}));
-      if (contexts.every(context => context && !context.isContextLost())) {
-        startStory(elements, contexts, reducedMotion);
-        return;
-      }
+      const context = elements.canvas.getContext('webgl2', {alpha: true, antialias: false});
+      if (context && !context.isContextLost()) startStory(elements, context, reducedMotion, setVideoActive);
     } catch {
-      // Renderer setup can fail even when a WebGL context is available.
+      document.documentElement.classList.remove('story-enabled');
+      setVideoActive(false);
     }
-    showStoryFallback();
   }
-  if (reducedMotion.matches) {
-    showStoryFallback();
-    reducedMotion.addEventListener('change', initialize);
-  } else {
-    initialize();
-  }
+  if (reducedMotion.matches) reducedMotion.addEventListener('change', initialize);
+  else initialize();
 }
