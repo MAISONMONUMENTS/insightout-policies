@@ -11,6 +11,13 @@ const ease = (x, start, end) => {
   return t * t * (3 - 2 * t);
 };
 const svgNS = 'http://www.w3.org/2000/svg';
+const viewAxis = new Vector3(0, 0, 1);
+const cameraRestZ = 1400;
+const diveEnd = 0.66;
+const revealTravel = 14;
+const goalBar = 0.2;
+const goalBase = 0.78;
+const pixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
 
 function createShadow() {
   const tile = document.createElement('canvas');
@@ -30,38 +37,16 @@ function createShadow() {
   }));
 }
 
-function heroOrientation(t) {
-  const turns = 0.12 * t + 1.52 * t ** 3;
-  return new Quaternion().setFromEuler(new Euler(
-    0.33 + turns * 0.72,
-    -0.39 + turns * 1.9,
-    0.19 + turns * 0.91,
-  ));
-}
-
-function sampleRollingPath(path, radius) {
+function sampleRollingPath(path) {
   const length = path.getTotalLength();
-  const steps = Math.ceil(length / 6);
-  const axis = new Vector3();
-  const step = new Quaternion();
-  const points = [{point: path.getPointAtLength(0), rotation: heroOrientation(1)}];
-
-  // Integrate each change of tangent once. Reading the stored pose by position
-  // makes upward scrolling exactly undo the forward roll, even across curves.
-  for (let i = 1; i <= steps; i++) {
-    const previous = points[i - 1];
-    const point = path.getPointAtLength(length * i / steps);
-    const dx = point.x - previous.point.x;
-    const dy = point.y - previous.point.y;
-    axis.set(dy, dx, 0).normalize();
-    step.setFromAxisAngle(axis, Math.hypot(dx, dy) / radius);
-    const rotation = previous.rotation.clone().premultiply(step).normalize();
-    points.push({point, rotation});
-  }
-  return points;
+  const steps = Math.max(1, Math.ceil(length / 6));
+  return Array.from({length: steps + 1}, (_, i) => {
+    const distance = length * i / steps;
+    return {point: path.getPointAtLength(distance), distance};
+  });
 }
 
-function poseAtY(points, y, ballRotation) {
+function pointAtY(points, y) {
   let low = 0;
   let high = points.length - 1;
   while (high - low > 1) {
@@ -72,8 +57,37 @@ function poseAtY(points, y, ballRotation) {
   const a = points[low];
   const b = points[high];
   const t = b.point.y > a.point.y ? clamp((y - a.point.y) / (b.point.y - a.point.y)) : 0;
-  ballRotation.copy(a.rotation).slerp(b.rotation, t);
-  return {x: mix(a.point.x, b.point.x, t), y: mix(a.point.y, b.point.y, t)};
+  return {
+    x: mix(a.point.x, b.point.x, t),
+    y: mix(a.point.y, b.point.y, t),
+    distance: mix(a.distance, b.distance, t),
+  };
+}
+
+function routeToGoal(stops, finish, radius) {
+  const clearance = radius + 14;
+  const path = [`M${stops[0].x},0`];
+  for (let i = 1; i < stops.length; i++) {
+    const a = stops[i - 1];
+    const b = stops[i];
+    if (a.x === b.x) continue;
+    const start = a.bottom + revealTravel + clearance;
+    const end = b.top - clearance;
+    const mid = (start + end) / 2;
+    path.push(`L${a.x},${start}C${a.x},${mid} ${b.x},${mid} ${b.x},${end}`);
+  }
+  const last = stops.at(-1);
+  if (Math.abs(last.x - finish.x) > 0.5) {
+    // On narrow screens the goal sits below the form. Stay in the left
+    // gutter until there is enough room to cross all the way into its mouth.
+    const crossesCopy = finish.x + clearance > last.left && finish.x - clearance < last.right;
+    const approach = crossesCopy ? last.bottom + revealTravel + clearance : finish.y - radius * 2;
+    const mid = (approach + finish.y) / 2;
+    path.push(`L${last.x},${approach}C${last.x},${mid} ${finish.x},${mid} ${finish.x},${finish.y}`);
+  } else {
+    path.push(`L${finish.x},${finish.y}`);
+  }
+  return path.join('');
 }
 
 function addGoal(svg) {
@@ -96,17 +110,15 @@ function addGoal(svg) {
 function drawGoal(goal, box, ripple) {
   const {left, top, width, height} = box;
   // Three net surfaces in a shallow three-quarter view. Only the net flexes.
-  const frontLeft = 0.08;
-  const frontRight = 0.86;
+  const frontLeft = 0.1;
+  const frontRight = 0.9;
   const backLeft = 0.22;
   const backRight = 0.97;
-  const bar = 0.2;
-  const base = 0.78;
   const rearBar = 0.06;
   const rearBase = 0.65;
   const p = (x, y) => `${(left + x * width).toFixed(1)},${(top + y * height).toFixed(1)}`;
-  const frontTop = u => p(mix(frontLeft, frontRight, u), bar);
-  const frontBase = u => p(mix(frontLeft, frontRight, u), base);
+  const frontTop = u => p(mix(frontLeft, frontRight, u), goalBar);
+  const frontBase = u => p(mix(frontLeft, frontRight, u), goalBase);
   const back = (u, v) => {
     const weight = Math.sin(u * Math.PI) * Math.sin(v * Math.PI);
     const offset = ripple * weight * Math.cos((u - 0.5) * 5 + (v - 0.55) * 5);
@@ -125,7 +137,7 @@ function drawGoal(goal, box, ripple) {
     const v = j / rows;
     path.push(`M${back(0, v)}`);
     for (let i = 1; i <= columns; i++) path.push(`L${back(i / columns, v)}`);
-    path.push(`M${back(1, v)}L${p(frontRight, mix(bar, base, v))}`);
+    path.push(`M${back(1, v)}L${p(frontRight, mix(goalBar, goalBase, v))}`);
   }
   goal.net.setAttribute('d', path.join(''));
   goal.frame.setAttribute('stroke-width', width > 190 ? '4' : '2.6');
@@ -146,13 +158,20 @@ function startStory(elements, context, reducedMotion) {
   renderer.setClearColor(0x000000, 0);
   renderer.toneMapping = ACESFilmicToneMapping;
   const scene = new Scene();
-  const camera = new OrthographicCamera(0, 1, 0, -1, 0.1, 2800);
-  camera.position.z = 1400;
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 2800);
+  const logoPixels = Math.max(
+    Math.min(window.screen.width, window.screen.height),
+    Math.min(root.clientWidth, window.innerHeight),
+  ) * pixelRatio();
   const ball = createFootball({
-    restPose: heroOrientation(0),
+    restPose: new Quaternion().setFromEuler(new Euler(0.33, -0.39, 0.19)),
     anisotropy: Math.max(1, renderer.capabilities.getMaxAnisotropy()),
-    onLogoLoad: queueDraw,
+    logoPixels,
+    maxTextureSize: renderer.capabilities.maxTextureSize,
   });
+  const {logoFacingPose, logoRadius, setJourneyPrint} = ball.userData;
+  const header = document.querySelector('.nav');
+  const quickActions = document.querySelector('.stickybar');
   const shadow = createShadow();
   scene.add(ball, shadow);
   lightFootball(scene);
@@ -171,7 +190,7 @@ function startStory(elements, context, reducedMotion) {
     const phone = width <= 760;
     const routeRect = journey.getBoundingClientRect();
     const routeTop = routeRect.top + scroll;
-    const radius = phone ? 19 : clamp(width * 0.044, 32, 62);
+    const radius = Number.parseFloat(getComputedStyle(journey).getPropertyValue('--story-ball-diameter')) / 2;
     const goalRect = goalMarker.getBoundingClientRect();
     const goalBox = {
       left: goalRect.left - routeRect.left,
@@ -180,8 +199,8 @@ function startStory(elements, context, reducedMotion) {
       height: goalRect.height,
     };
     const finish = {
-      x: goalBox.left + 0.52 * goalBox.width,
-      y: goalBox.top + goalBox.height * 0.63,
+      x: goalBox.left + goalBox.width / 2,
+      y: goalBox.top + goalBox.height * (goalBar + goalBase) / 2,
     };
     const stopBoxes = stops.map(({lane, reveal}) => {
       const {left, width} = lane.getBoundingClientRect();
@@ -190,36 +209,23 @@ function startStory(elements, context, reducedMotion) {
       const shift = transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).m42;
       return {
         x: left + width / 2 - routeRect.left,
-        left: box.left,
-        right: box.right,
+        left: box.left - routeRect.left,
+        right: box.right - routeRect.left,
         top: box.top - routeRect.top - shift,
         bottom: box.bottom - routeRect.top - shift,
         reveal,
       };
     });
 
-    const path = [`M${stopBoxes[0].x},0`];
-    const gutter = radius + 10;
-    let previousY = 0;
-    for (let i = 1; i < stopBoxes.length; i++) {
-      const a = stopBoxes[i - 1];
-      const b = stopBoxes[i];
-      const isFinal = i === stopBoxes.length - 1;
-      const start = Math.max(previousY, a.bottom + gutter);
-      const end = Math.max(start + 1, Math.min(b.top - gutter, isFinal ? finish.y - gutter : Infinity));
-      const mid = (start + end) / 2;
-      path.push(`L${a.x},${start}C${a.x},${mid} ${b.x},${mid} ${b.x},${end}`);
-      previousY = end;
-    }
-    const last = stopBoxes.at(-1);
-    const approach = clamp(goalBox.top - radius * 2, previousY, finish.y - 1);
-    const mid = (approach + finish.y) / 2;
-    path.push(`L${last.x},${approach}C${last.x},${mid} ${finish.x},${mid} ${finish.x},${finish.y}`);
     svg.setAttribute('viewBox', `0 0 ${routeRect.width} ${routeRect.height}`);
-    line.setAttribute('d', path.join(''));
+    line.setAttribute('d', routeToGoal(stopBoxes, finish, radius));
     drawGoal(goal, goalBox, 0);
 
-    const points = sampleRollingPath(line, radius);
+    const points = sampleRollingPath(line);
+    // Choose the landing angle so distance / radius ends on an upright logo.
+    const journeyRoll = points.at(-1).distance / radius;
+    const fullTurn = Math.PI * 2;
+    const landingRoll = Math.round(journeyRoll / fullTurn) * fullTurn - journeyRoll;
     const heroRect = hero.getBoundingClientRect();
     const stageRect = stage.getBoundingClientRect();
     const home = ballHome.getBoundingClientRect();
@@ -228,18 +234,27 @@ function startStory(elements, context, reducedMotion) {
     const landingFocus = height * (phone ? 0.48 : 0.53);
     const heroEnd = routeTop - landingFocus;
     const endScroll = Math.min(maxScroll - 18, routeTop + finish.y - landingFocus);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    const overlay = (phone ? quickActions : header)?.getBoundingClientRect().height || 0;
+    // Keep the centered ring inside the space left by the fixed page controls.
+    const closeDiameter = Math.min(width, Math.max(1, height - 2 * overlay));
+    const closeRadius = closeDiameter * 0.49 / logoRadius;
+    const firstCopyEntry = (routeTop + stopBoxes[0].top - height - heroStart) /
+      Math.max(heroEnd - heroStart, 1);
+    const clearCopyBy = clamp(firstCopyEntry, diveEnd + 0.001, 1);
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(width, height, false);
-    camera.right = width;
-    camera.bottom = -height;
-    camera.updateProjectionMatrix();
+    camera.left = -width / 2;
+    camera.right = width / 2;
+    camera.top = height / 2;
+    camera.bottom = -height / 2;
 
     return {
       width, height, routeTop, routeLeft: routeRect.left, heroStart, heroEnd, phone,
       homeX: home.left + home.width / 2,
       homeY: home.top + home.height / 2 - stageRect.top,
       homeRadius: Math.min(home.width, home.height) * 0.48,
-      goalBox, endScroll, finish, stopBoxes, points, radius, landingFocus,
+      closeRadius, clearCopyBy, goalBox, endScroll, finish, stopBoxes, points, radius,
+      landingFocus, landingRoll,
     };
   }
 
@@ -252,7 +267,8 @@ function startStory(elements, context, reducedMotion) {
     }
 
     const {width, height, phone, heroStart, heroEnd, routeTop, routeLeft, homeX, homeY,
-      homeRadius, radius, landingFocus, stopBoxes, finish, endScroll, goalBox, points} = layout;
+      homeRadius, closeRadius, clearCopyBy, radius, landingFocus, stopBoxes, finish, endScroll,
+      goalBox, points, landingRoll} = layout;
     const scroll = window.scrollY;
     const first = stopBoxes[0];
     const time = clamp((scroll - heroStart) / Math.max(heroEnd - heroStart, 1));
@@ -265,21 +281,38 @@ function startStory(elements, context, reducedMotion) {
     let x;
     let y;
     let size;
+    let roll;
+    let print = 1;
     let ripple = 0;
+    let zoom = 1;
+    let cameraX = width / 2;
+    let cameraY = -height / 2;
+    let cameraZ = cameraRestZ;
     if (scroll < heroEnd) {
-      const rise = heroFocused ? 0 : ease(time, 0.32, 0.66);
-      const land = heroFocused ? 0 : ease(time, 0.66, 1);
+      const center = heroFocused ? 0 : ease(time, 0.29, 0.41);
+      const dive = heroFocused ? 0 : ease(time, 0.41, diveEnd);
+      const land = heroFocused ? 0 : ease(time, diveEnd, 1);
       const startY = homeY + Math.max(0, heroStart - scroll);
-      x = mix(mix(homeX, width * 0.5, rise), first.x + routeLeft, land);
-      y = mix(mix(startY, height * 0.5, rise), routeTop - scroll, land);
-      size = mix(mix(homeRadius, Math.hypot(width, height) * 0.53, rise), radius, land);
+      x = mix(mix(homeX, width / 2, center), first.x + routeLeft, land);
+      y = mix(mix(startY, height / 2, center), routeTop - scroll, land);
+      size = mix(mix(homeRadius, closeRadius, dive), radius, land);
+      roll = landingRoll * land;
+      print = land;
+
+      // Pan to the print first, then push straight toward its centre. The
+      // orthographic zoom supplies magnification during the push.
+      cameraX = mix(mix(cameraX, homeX, center), cameraX, land);
+      cameraY = mix(mix(cameraY, -startY, center), cameraY, land);
+      cameraZ = mix(mix(cameraRestZ, homeRadius + 1, dive), cameraRestZ, land);
+      zoom = mix(mix(1, closeRadius / Math.max(1, homeRadius), dive), 1, land);
+
+      // Begin clearing the first text panel before it enters the viewport.
       const firstTop = routeTop + first.top - scroll;
-      if (firstTop < height) {
-        const dx = Math.max(first.left - x, x - first.right, 0);
-        const dy = Math.max(firstTop - y, 0);
-        size = Math.min(size, Math.max(radius, Math.hypot(dx, dy) - 14));
-      }
-      ball.quaternion.copy(heroOrientation(heroFocused ? 0 : time));
+      const routeX = x - routeLeft;
+      const dx = Math.max(first.left - routeX, routeX - first.right, 0);
+      const dy = Math.max(firstTop - y, 0);
+      const clearance = Math.max(radius, Math.hypot(dx, dy) - 14);
+      size = mix(size, Math.min(size, clearance), ease(time, diveEnd, clearCopyBy));
     } else {
       // Preserve the usual viewport tracking through the main story. If the
       // goal is low on a short screen, ease toward its final on-screen position.
@@ -287,35 +320,35 @@ function startStory(elements, context, reducedMotion) {
       const extra = naturalEnd - endScroll;
       const finishProgress = ease(scroll, endScroll - height * 0.85, endScroll);
       const routeY = clamp(scroll - heroEnd + extra * finishProgress, 0, finish.y);
-      const point = poseAtY(points, routeY, ball.quaternion);
+      const point = pointAtY(points, routeY);
       x = routeLeft + point.x;
       y = routeTop + point.y - scroll;
       size = radius;
-      const impact = ease(routeY, finish.y - radius * 1.1, finish.y);
-      const settle = clamp((scroll - endScroll + radius * 0.6) / (radius * 1.15));
-      ripple = Math.sin(impact * Math.PI * 2.4) * (1 - settle) * impact;
+      roll = landingRoll + point.distance / radius;
+      const impact = ease(routeY, finish.y - radius * 1.4, finish.y);
+      ripple = Math.sin(impact * Math.PI * 3) * impact * (1 - impact) * 3;
     }
 
     for (const stop of stopBoxes) {
       const contact = scroll + landingFocus - routeTop - stop.top;
       const progress = ease(contact, -height * (phone ? 0.32 : 0.3), height * 0.12);
       stop.reveal.style.setProperty('--story-opacity', mix(0.8, 1, progress));
-      stop.reveal.style.setProperty('--story-shift', `${mix(14, 0, progress)}px`);
+      stop.reveal.style.setProperty('--story-shift', `${mix(revealTravel, 0, progress)}px`);
     }
 
     if (goalBox.top + routeTop - scroll < height && goalBox.top + goalBox.height + routeTop - scroll > 0) {
       drawGoal(goal, goalBox, ripple);
     }
 
-    // The camera's magnification supplies the hero push. The inverse scale
-    // keeps screen-space positions and the independent route geometry aligned.
-    camera.zoom = Math.max(1, size / Math.max(homeRadius, radius));
+    camera.position.set(cameraX, cameraY, cameraZ);
+    camera.zoom = zoom;
     camera.updateProjectionMatrix();
-    const zoom = camera.zoom;
-    const worldX = width / 2 + (x - width / 2) / zoom;
-    const worldY = -height / 2 + (-y + height / 2) / zoom;
+    const worldX = cameraX + (x - width / 2) / zoom;
+    const worldY = cameraY + (height / 2 - y) / zoom;
     ball.position.set(worldX, worldY, 0);
     ball.scale.setScalar(size / zoom);
+    ball.quaternion.setFromAxisAngle(viewAxis, roll).multiply(logoFacingPose);
+    setJourneyPrint(print, roll);
     const shadowStrength = 1 - ease(size, width * 0.22, width * 0.46);
     shadow.position.set(worldX + size * 0.14 / zoom, worldY - size * 0.85 / zoom, -900);
     shadow.scale.set(size * 2.6 / zoom, size * 0.64 / zoom, 1);

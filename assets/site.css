@@ -262,11 +262,15 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
   inset: 0;
   width: 100%;
   height: 100%;
-  z-index: 12;
+  z-index: 1;
   pointer-events: none;
 }
 .story-enabled #story-canvas { display: block; }
-#journey { position: relative; }
+#journey {
+  --story-ball-diameter: 90px;
+  --story-copy-clearance: 40px;
+  position: relative;
+}
 #story-route {
   display: none;
   position: absolute;
@@ -294,14 +298,10 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
   padding-block: clamp(54px, 9vw, 132px);
   background: var(--bg);
 }
-.story-enabled .story-stop { padding-block: clamp(125px, 11vw, 162px); }
+.story-enabled .story-stop { padding-block: 85px; }
 .story-enabled .story-content {
-  width: min(calc(63% - var(--gutter)), 850px);
-  margin-left: var(--gutter);
-  margin-right: auto;
-}
-.story-enabled .lane-left .story-content {
-  margin-left: auto;
+  width: auto;
+  margin-left: calc(var(--story-ball-diameter) + var(--story-copy-clearance));
   margin-right: var(--gutter);
 }
 .story-content { position: relative; z-index: 2; }
@@ -314,11 +314,10 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
   position: absolute;
   width: 0;
   height: 0;
-  left: 80%;
+  left: calc(18px + var(--story-ball-diameter) / 2);
   top: 50%;
   pointer-events: none;
 }
-.lane-left .story-lane { left: 20%; }
 .story-light {
   color-scheme: light;
   --bg: #e8eee6;
@@ -334,14 +333,12 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
 .story-goal { display: none; }
 .story-enabled .story-goal {
   display: block;
-  position: absolute;
-  bottom: 112px;
-  left: 80%;
-  width: min(23vw, 320px);
-  aspect-ratio: 1.5;
-  transform: translateX(-50%);
+  width: calc(2.2 * var(--story-ball-diameter));
+  height: calc(2 * var(--story-ball-diameter));
+  margin: calc(var(--story-ball-diameter) + 48px) auto 0;
   pointer-events: none;
 }
+.story-enabled #signup.story-stop { padding-bottom: 50px; }
 #signup.story-stop {
   background: radial-gradient(ellipse at 83% 35%, #1c3a2a, transparent 52%), #0a100c;
 }
@@ -427,6 +424,7 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
   line-height: 1.07;
 }
 .price small { font-size: .83rem; font-weight: 620; color: var(--muted); letter-spacing: 0; white-space: nowrap; }
+.home-page #packages .price small { display: block; }
 .save { color: var(--link); font-size: .87rem; font-weight: 750; }
 .pack .btn { margin-top: auto; }
 .pack > :nth-last-child(2) { margin-bottom: 10px; }
@@ -523,7 +521,9 @@ html:not(.js) .ball-home { background: url("football.png") center/contain no-rep
   gap: clamp(18px, 4vw, 50px);
   align-items: start;
 }
-.story-enabled .signup-wrap { grid-template-columns: 1fr; gap: 26px; }
+.story-enabled .signup-wrap { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+.story-enabled .signup-wrap .field { grid-template-columns: minmax(0, 1fr); }
+.story-enabled .signup-wrap .field :is(input, select) { min-width: 0; }
 .signup-intro .lead + .lead { margin-top: 8px; }
 .signup-intro ul { margin: 16px 0 0 19px; color: var(--muted); }
 .signup-intro li + li { margin-top: 8px; }
@@ -607,6 +607,30 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
 .copy { margin-top: 25px; padding-top: 16px; border-top: 1px solid var(--line); font-size: .82rem; }
 .stickybar { display: none; }
 
+@media (min-width: 1024px) {
+  #journey { --story-ball-diameter: 144px; }
+  .story-enabled .story-stop { padding-block: clamp(125px, 11vw, 162px); }
+  .story-enabled .story-content {
+    width: min(calc(63% - var(--gutter)), 850px);
+    margin-left: var(--gutter);
+    margin-right: auto;
+  }
+  .story-enabled .lane-left .story-content {
+    margin-left: auto;
+    margin-right: var(--gutter);
+  }
+  .story-lane { left: 80%; }
+  .lane-left .story-lane { left: 20%; }
+  .story-enabled #signup.story-stop { padding-bottom: clamp(125px, 11vw, 162px); }
+  .story-enabled .story-goal {
+    position: absolute;
+    left: 80%;
+    bottom: 112px;
+    width: clamp(calc(2.2 * var(--story-ball-diameter)), 23vw, 320px);
+    margin: 0;
+    transform: translateX(-50%);
+  }
+}
 @media (max-width: 960px) {
   .steps3 { grid-template-columns: 1fr; gap: 13px; }
   .story-enabled .story-content .packages { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -647,21 +671,17 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
   .cta { margin-top: 22px; gap: 9px; }
   .cta .btn { flex: 1 1 auto; }
   .story-enabled #story-hero { min-height: calc(100svh + max(670px, 100svh - 100px)); }
-  .story-enabled .story-stop { padding-block: 85px; }
-  .story-enabled .story-content, .story-enabled .lane-left .story-content {
-    width: auto;
-    margin-left: 64px;
-    margin-right: var(--gutter);
+  .story-enabled .proof-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 14px;
+    overflow: visible;
+    white-space: normal;
   }
-  .story-lane, .lane-left .story-lane { left: 27px; }
-  .story-enabled #signup.story-stop { padding-bottom: 50px; }
-  .story-enabled .story-goal {
-    position: relative;
-    left: auto;
-    bottom: auto;
-    width: min(50%, 156px);
-    margin: 95px auto 0;
-    transform: none;
+  .story-enabled .proof-row li + li {
+    margin-left: 0;
+    padding-left: 0;
+    border-left: 0;
   }
   #pitch-line { stroke-width: var(--pitch-weight, 3px); }
   .pitch-edge { --pitch-weight: 6px; }
@@ -694,6 +714,12 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
   .stickybar .btn { flex: 1; }
   .stickybar.hide { visibility: hidden; }
 }
+@media (max-width: 480px) {
+  #journey {
+    --story-ball-diameter: 68px;
+    --story-copy-clearance: 32px;
+  }
+}
 @media (max-width: 430px) {
   #story-hero .veil {
     background: linear-gradient(to bottom, #080b0966 15%, #080b09 40%);
@@ -702,7 +728,7 @@ footer { padding: 45px 0 32px; background: #0c120e; border-top: 1px solid var(--
 @media (max-width: 360px) {
   .hero-copy h1 { font-size: 11.75vw; }
   .brand { letter-spacing: .08em; }
-  .story-enabled .story-content, .story-enabled .lane-left .story-content { margin-right: 16px; }
+  .story-enabled .story-content { margin-right: 16px; }
   .reel span { font-size: .58rem; }
 }
 @media (prefers-reduced-motion: reduce) {
