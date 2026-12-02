@@ -1,97 +1,266 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Insight Out — Soccer Training</title>
+<title>Insight Out — Soccer Training in South Florida</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Insight Out — private and small-group soccer training. Sharper touch, calm finishing, faster feet.">
+<meta name="description" content="Private and small-group soccer training from Palm Beach to Broward County, for players from U6 to college. Coached live, filmed and tracked. Sign up online.">
 <link rel="icon" href="media/logo.png">
-<style>
-  :root{--bg:#080b09;--panel:#0f1511;--line:#1e2a22;--ink:#f2f7f3;--muted:#9db0a4;--green:#5df08a;--deep:#0d3b24}
-  *{box-sizing:border-box;margin:0}
-  body{background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif}
-  .cond{font-family:"Arial Narrow","Helvetica Neue Condensed",Impact,system-ui,sans-serif;text-transform:uppercase;line-height:.95}
-  a{color:var(--green);text-decoration:none}
-  .wrap{max-width:1120px;margin:0 auto;padding:0 22px}
-  nav{position:sticky;top:0;z-index:20;backdrop-filter:blur(14px);background:rgba(8,11,9,.82);border-bottom:1px solid var(--line)}
-  nav .wrap{display:flex;align-items:center;justify-content:space-between;height:66px}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:.14em;font-size:13px}
-  .brand img.logo{width:30px;height:30px;border-radius:50%;display:block}
-  .nav-links{display:flex;gap:22px;font-size:13px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
-  .nav-links a:hover{color:var(--ink)}
-  .btn{display:inline-flex;align-items:center;gap:8px;border-radius:999px;padding:13px 26px;font-weight:750;font-size:14px;background:var(--green);color:#04140a;border:1px solid var(--green)}
-  .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
-  .hero{position:relative;overflow:hidden;border-bottom:1px solid var(--line)}
-  .hero video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.5}
-  .hero .veil{position:absolute;inset:0;background:linear-gradient(90deg,rgba(8,11,9,.94) 20%,rgba(8,11,9,.5) 60%,rgba(8,11,9,.2))}
-  .hero .wrap{position:relative;padding:120px 22px 110px}
-  .kicker{font-size:12px;letter-spacing:.22em;text-transform:uppercase;color:var(--green);font-weight:750}
-  h1{font-size:clamp(46px,9vw,110px);margin:14px 0 12px}
-  h1 span{color:var(--green)}
-  .hero p{max-width:560px;color:var(--muted);font-size:clamp(16px,2.2vw,19px)}
-  .cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
-  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:44px}
-  .tile{display:block;background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:26px;color:var(--ink)}
-  .tile:hover{border-color:var(--green)}
-  .tile b{display:block;font-size:22px;margin-bottom:6px}
-  .tile span{color:var(--muted);font-size:14px}
-  section{padding:80px 0}
-  h2{font-size:clamp(30px,4.6vw,52px);margin-bottom:10px}
-  .lead{color:var(--muted);max-width:640px}
-  .band{background:linear-gradient(135deg,var(--deep),#08110b);border:1px solid var(--line);border-radius:24px;padding:44px;text-align:center}
-  footer{border-top:1px solid var(--line);padding:34px 0;color:var(--muted);font-size:13px}
-  footer .wrap{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between}
-  @media(max-width:640px){.nav-links{display:none}.band{padding:30px 20px}.hero .wrap{padding:80px 22px 70px}}
-</style>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Insight Out">
+<meta property="og:title" content="Insight Out — Soccer Training in South Florida">
+<meta property="og:description" content="Private and small-group soccer training from Palm Beach to Broward County, for players from U6 to college. Coached live, filmed and tracked. Sign up online.">
+<meta property="og:image" content="https://insightoutfc.com/media/hero.jpg">
+<meta property="og:url" content="https://insightoutfc.com/">
+<meta name="theme-color" content="#080b09">
+<link rel="stylesheet" href="assets/site.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "LocalBusiness",
+  "name": "Insight Out",
+  "url": "https://insightoutfc.com",
+  "telephone": "+15616391645",
+  "image": "https://insightoutfc.com/media/logo.png",
+  "areaServed": [
+    {
+      "@type": "AdministrativeArea",
+      "name": "Palm Beach County, FL"
+    },
+    {
+      "@type": "AdministrativeArea",
+      "name": "Broward County, FL"
+    }
+  ],
+  "founder": {
+    "@type": "Person",
+    "name": "Leang Valenzuela",
+    "jobTitle": "Soccer coach"
+  },
+  "priceRange": "$40-$800",
+  "sameAs": [
+    "https://www.instagram.com/insightout.fc",
+    "https://www.tiktok.com/@insight.out.train",
+    "https://www.youtube.com/@insightoutfc"
+  ]
+}
+</script>
 </head>
 <body>
-<nav><div class="wrap">
-  <div class="brand"><img class="logo" src="media/logo.png" alt="Insight Out logo"> INSIGHT OUT</div>
-  <div class="nav-links"><a href="sessions.html">Training</a><a href="prices.html">Prices</a><a href="about.html">About</a><a href="contact.html">Contact</a></div>
-  <a class="btn" href="tel:+15616391645">Book · 561-639-1645</a>
-</div></nav>
-
-<header class="hero">
-  <video autoplay muted loop playsinline poster="media/hero.jpg"><source src="media/hero.mp4" type="video/mp4"></video>
+<a class="skip" href="#main">Skip to content</a>
+<header class="nav"><div class="wrap">
+  <a class="brand" href="index.html"><img src="media/logo.png" alt="Insight Out logo" width="32" height="32"> INSIGHT OUT</a>
+  <nav class="nav-links" aria-label="Main"><a href="sessions.html">Training</a><a href="prices.html">Prices</a><a href="about.html">About</a><a href="contact.html">Contact</a></nav>
+  <a class="btn sm" href="#signup">Sign up</a>
+</div></header>
+<main id="main">
+<div class="hero">
+  <div class="hero-media"><video autoplay muted loop playsinline preload="metadata" poster="media/hero.jpg" aria-hidden="true" tabindex="-1"><source src="media/hero.mp4" type="video/mp4"></video></div>
   <div class="veil"></div>
   <div class="wrap">
-    <p class="kicker">Soccer training · South Florida</p>
-    <h1 class="cond">Reps make<br>the difference<span>.</span></h1>
-    <p>Private and small-group soccer training. Sharper first touch, calmer finishing, faster feet — coached in person, filmed, and tracked.</p>
+    <p class="kicker">Soccer training &middot; Palm Beach to Broward</p>
+    <h1 class="cond">Reps make<br>the difference<span class="acc">.</span></h1>
+    <p class="sub">Private and small-group soccer training for players from U6 to college. Sharper first touch, calmer finishing, faster feet &mdash; coached in person, filmed, and tracked.</p>
     <div class="cta">
-      <a class="btn" href="sessions.html">Start training</a>
-      <a class="btn ghost" href="prices.html">See prices</a>
+      <a class="btn" href="#signup">Sign up for training</a>
+      <a class="btn ghost" href="sessions.html#packages">See packages</a>
     </div>
   </div>
-</header>
+</div>
 
-<section><div class="wrap">
-  <p class="kicker">Where to go</p>
-  <h2 class="cond">Pick your next step</h2>
-  <div class="tiles">
-    <a class="tile" href="sessions.html"><b>Private training</b><span>1-on-1 packages, the full program and what's coached.</span></a>
-    <a class="tile" href="prices.html"><b>Prices</b><span>Straight numbers for private and group packages.</span></a>
-    <a class="tile" href="about.html"><b>About</b><span>Who coaches, and the standard.</span></a>
-    <a class="tile" href="contact.html"><b>Contact</b><span>Call or text 561-639-1645 to book.</span></a>
+<div class="proof"><div class="wrap"><ul>
+  <li><b>8+ years</b><span>Training players</span></li>
+  <li><b>U6 to college</b><span>Players trained</span></li>
+  <li><b>Palm Beach to Broward</b><span>South Florida</span></li>
+  <li><b>Filmed &amp; tracked</b><span>Every session</span></li>
+</ul></div></div>
+
+<section id="how"><div class="wrap">
+  <div class="sec-head"><p class="kicker">How it works</p><h2 class="cond">Three steps. No guesswork.</h2></div>
+  <ol class="steps3">
+    <li><h3 class="cond">Send the form</h3><p>The player&rsquo;s age, position and the one thing that has to improve.</p></li>
+    <li><h3 class="cond">Coach Leang texts back</h3><p>A time for the first session, the same day.</p></li>
+    <li><h3 class="cond">Train</h3><p>Every session is coached live, filmed and tracked, so progress is visible, not vibes.</p></li>
+  </ol>
+</div></section>
+
+<section id="packages" style="padding-top:0"><div class="wrap">
+  <div class="sec-head"><p class="kicker">Private packages</p><h2 class="cond">Pick your grind</h2>
+  <p class="lead">Straight prices, real coaching. Every private session is 60 minutes.</p></div>
+  <div class="packages">
+    <div class="pack">
+      <h3 class="cond">Pro Touch</h3>
+      <div class="price">$100 <small>/ session</small></div>
+      <p>One 60-minute private session. The cleanest way to see the standard.</p>
+      <a class="btn ghost block" href="#signup" data-package="pro-touch">Choose this</a>
+    </div>
+    <div class="pack featured">
+      <span class="tagline">Most popular</span>
+      <h3 class="cond">Elite Builder</h3>
+      <div class="price">$450 <small>/ 5 sessions</small></div>
+      <div class="save">Save $50</div>
+      <p>Five sessions, one plan. The habit that turns a good touch into a weapon.</p>
+      <a class="btn block" href="#signup" data-package="elite-builder">Choose this</a>
+    </div>
+    <div class="pack">
+      <h3 class="cond">Premier Grind</h3>
+      <div class="price">$800 <small>/ 10 sessions</small></div>
+      <div class="save">Save $200</div>
+      <p>Ten sessions, real transformation. Built for the player chasing a starting spot.</p>
+      <a class="btn ghost block" href="#signup" data-package="premier-grind">Choose this</a>
+    </div>
+  </div>
+  <p class="note">Training with friends or a team? Group sessions run 75 minutes. <a href="sessions.html#packages">See group training and every package</a></p>
+  <div class="cta"><a class="btn" href="sessions.html#packages">See all packages</a></div>
+</div></section>
+
+<section id="coach" style="padding-top:0"><div class="wrap">
+  <!-- TODO(angel): coach photo -->
+  <!-- TODO(angel): reviews / testimonials -->
+  <div class="coach">
+    <div class="coach-card">
+      <img class="mark" src="media/logo.png" alt="Insight Out logo" width="96" height="96" loading="lazy">
+      <p class="nm cond">Coached live.<br>Filmed.<br>Tracked.</p>
+      <p class="role">60&#8242; private &middot; 75&#8242; group</p>
+    </div>
+    <div class="coach-body">
+      <p class="kicker">Meet the coach</p>
+      <h2 class="cond">Coach Leang Valenzuela</h2>
+      <p class="lead">Coach Leang Valenzuela played in the 4th and 5th divisions in Spain and Germany, and has spent 8+ years training players, from U6 to college.</p>
+      <div class="cols">
+        <div class="card"><h3>How he coaches</h3><p>Upbeat and supportive, he gives players confidence on the field and in themselves, in a positive environment where they can express themselves.</p></div>
+        <div class="card"><h3>The standard</h3><p>On time. Full effort. Respect for the ball and the teammates. That&rsquo;s the culture, from the first touch of the warm-up.</p></div>
+      </div>
+      <p><a class="more-link" href="about.html">More about Insight Out &rarr;</a></p>
+    </div>
   </div>
 </div></section>
 
-<section style="padding-top:0"><div class="wrap">
-  <div class="band">
-    <p class="kicker">Ready when they are</p>
-    <h2 class="cond">Book the first session</h2>
-    <p class="lead" style="margin:0 auto 22px">Tell me the player's age, position and the one thing that has to improve — I'll answer with a time.</p>
-    <a class="btn" href="tel:+15616391645">Call 561-639-1645</a>
-    <a class="btn ghost" href="https://wa.me/15616391645" style="margin-left:8px">WhatsApp</a>
+<section id="reels" style="padding-top:0"><div class="wrap">
+  <div class="sec-head"><p class="kicker">Real training</p><h2 class="cond">The reels don&rsquo;t lie</h2>
+  <p class="lead">Daily drills from real sessions &mdash; watch, save, try them.</p></div>
+  <div class="reels">
+    <a class="reel" href="https://www.instagram.com/insightout.fc"><img src="media/thumb-1.jpg" alt="Close-up of a player&rsquo;s feet working a soccer ball beside a yellow training pole" width="640" height="1138" loading="lazy"><span>Instagram</span></a>
+    <a class="reel" href="https://www.tiktok.com/@insight.out.train"><img src="media/thumb-2.jpg" alt="Player standing over a soccer ball on a training field under a cloudy sky" width="640" height="1138" loading="lazy"><span>TikTok</span></a>
+    <a class="reel" href="https://www.youtube.com/@insightoutfc"><img src="media/thumb-3.jpg" alt="Player striking a soccer ball toward a wall on an open field" width="640" height="1138" loading="lazy"><span>YouTube</span></a>
   </div>
 </div></section>
 
-<footer><div class="wrap"><span style="display:inline-flex;align-items:center;gap:8px"><img class="footer-logo" src="media/logo.png" alt="Insight Out logo" style="width:22px;height:22px;border-radius:50%">Insight Out</span>
-  <div>© 2026 Insight Out · Soccer Training</div>
-  <div><a href="https://www.instagram.com/insightout.fc">Instagram</a> · <a href="https://www.tiktok.com/@insight.out.train">TikTok</a> · <a href="https://www.youtube.com/@insightoutfc">YouTube</a> · <a href="terms.html">Terms</a> · <a href="privacy.html">Privacy</a></div>
+<section id="faq" style="padding-top:0"><div class="wrap">
+  <div class="sec-head"><p class="kicker">Questions</p><h2 class="cond">Good to know</h2></div>
+  <div class="faq">
+    <details><summary>How long is a session?</summary><div class="ans"><p>Private sessions are 60 minutes. Group sessions are 75 minutes.</p></div></details>
+    <details><summary>What ages do you train?</summary><div class="ans"><p>Players from U6 to college, from the fundamentals to the complex parts of the game.</p></div></details>
+    <details><summary>Where do you train?</summary><div class="ans"><p>South Florida, from Palm Beach to Broward County. The exact field is sent with the session time.</p></div></details>
+    <details><summary>What happens after I sign up?</summary><div class="ans"><p>Send the form. It opens a text or WhatsApp message to Coach Leang with the player&rsquo;s details ready to send. Coach Leang texts back a time, the same day. Then you train, and every session is coached live, filmed and tracked.</p></div></details>
+    <details><summary>Do you train groups or teams?</summary><div class="ans"><p>Yes. Dynamic Duo is 2 players, Triple Play is 3, Power Play is 4 and Team Lab is 6&ndash;10 players. For 10+ players or a full team, call for pricing. <a href="sessions.html#packages">See group training</a></p></div></details>
+    <details><summary>What does it cost?</summary><div class="ans"><p>Private training is $100 for one session, $450 for 5 sessions or $800 for 10 sessions. Group training starts at $40 per player. <a href="prices.html">See every price</a> and the <a href="terms.html">terms</a>.</p></div></details>
+  </div>
+</div></section>
+
+<section id="signup" aria-labelledby="signup-h"><div class="wrap">
+  <div class="signup-wrap">
+    <div class="signup-intro">
+      <p class="kicker">Start here</p>
+      <h2 id="signup-h" class="cond">Sign up for training</h2>
+      <p class="lead">Tell Coach Leang the player’s age, position and the one thing that has to improve. You get a time back the same day.</p>
+      <ul>
+        <li>A short form: age, position and the one thing to improve</li>
+        <li>Your text or WhatsApp app opens with the message ready to send</li>
+        <li>Every session is coached live, filmed and tracked</li>
+      </ul>
+    </div>
+    <div>
+      <div class="formcard">
+        <form id="signup-form" class="signup-form" action="javascript:void(0)" method="post" novalidate>
+          <div class="fields">
+            <div class="field full">
+              <label for="su-name">Parent / player name</label>
+              <input id="su-name" name="name" type="text" autocomplete="name" maxlength="60" required aria-describedby="err-name">
+              <p class="err" id="err-name" hidden></p>
+            </div>
+            <div class="field">
+              <label for="su-phone">Phone</label>
+              <input id="su-phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" maxlength="30" required aria-describedby="err-phone">
+              <p class="err" id="err-phone" hidden></p>
+            </div>
+            <div class="field">
+              <label for="su-age">Player age</label>
+              <input id="su-age" name="age" type="number" inputmode="numeric" min="4" max="40" step="1" required aria-describedby="err-age">
+              <p class="err" id="err-age" hidden></p>
+            </div>
+            <div class="field">
+              <label for="su-position">Position</label>
+              <select id="su-position" name="position">
+                <option>Goalkeeper</option><option>Defender</option><option>Midfielder</option><option>Forward</option><option selected>Not sure</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="su-package">Package</label>
+              <select id="su-package" name="package"><option value="pro-touch" data-msg="Pro Touch ($100, 1 session)">Pro Touch - $100 / 1 session</option><option value="elite-builder" data-msg="Elite Builder ($450, 5 sessions)">Elite Builder - $450 / 5 sessions</option><option value="premier-grind" data-msg="Premier Grind ($800, 10 sessions)">Premier Grind - $800 / 10 sessions</option><option value="dynamic-duo" data-msg="Dynamic Duo ($120, 2 players)">Dynamic Duo - $120 / 2 players</option><option value="triple-play" data-msg="Triple Play ($165, 3 players)">Triple Play - $165 / 3 players</option><option value="power-play" data-msg="Power Play ($200, 4 players)">Power Play - $200 / 4 players</option><option value="team-lab" data-msg="Team Lab ($40 each, 6-10 players)">Team Lab - $40 each / 6-10 players</option><option value="custom" data-msg="Custom (10+ players or a full team)">Custom - 10+ players or a full team</option><option value="not-sure" selected>Not sure yet</option></select>
+            </div>
+            <div class="field full">
+              <label for="su-goal">The one thing that has to improve</label>
+              <input id="su-goal" name="goal" type="text" maxlength="200" required aria-describedby="err-goal" placeholder="For example: first touch under pressure">
+              <p class="err" id="err-goal" hidden></p>
+            </div>
+            <div class="field full">
+              <label for="su-times">Best days / times <span class="opt">(optional)</span></label>
+              <input id="su-times" name="times" type="text" maxlength="100" placeholder="For example: weekday evenings">
+            </div>
+          </div>
+          <div class="form-actions">
+            <button class="btn" type="submit">Sign up for training</button>
+          </div>
+          <div class="signup-result" id="signup-result" hidden aria-live="polite">
+            <h3 class="cond" id="signup-result-title" tabindex="-1">Ready. Choose how to send it.</h3>
+            <p class="hint">Check the message, then tap one button.</p>
+            <p class="preview" id="signup-preview"></p>
+            <div class="row">
+              <a class="btn" id="send-sms" href="sms:+15616391645">Send by text</a>
+              <a class="btn wa" id="send-wa" href="https://wa.me/15616391645" target="_blank" rel="noopener">Send on WhatsApp</a>
+            </div>
+            <p class="hint" style="margin-top:12px">On a computer? Use WhatsApp or call.</p>
+          </div>
+        </form>
+        <div class="nojs">
+          <h3 class="cond">Call or text to sign up</h3>
+          <p class="hint">Send the player’s age, position and the one thing that has to improve.</p>
+          <div class="row">
+            <a class="btn" href="tel:+15616391645">Call 561-639-1645</a>
+            <a class="btn wa" href="https://wa.me/15616391645">WhatsApp</a>
+          </div>
+        </div>
+        <p class="fine">Tapping send opens your own text or WhatsApp app &ndash; nothing is saved on this site.</p>
+        <p class="fine">Or call <a href="tel:+15616391645">561-639-1645</a></p>
+      </div>
+    </div>
+  </div>
+</div></section>
+
+</main>
+<footer><div class="wrap">
+  <div class="foot">
+    <div>
+      <a class="brand" href="index.html"><img src="media/logo.png" alt="Insight Out logo" width="32" height="32"> INSIGHT OUT</a>
+      <p>Private and small-group soccer training from Palm Beach to Broward County.</p>
+      <p><a href="tel:+15616391645">561-639-1645</a></p>
+    </div>
+    <div>
+      <h4>Explore</h4>
+      <ul><li><a href="index.html">Home</a></li><li><a href="sessions.html">Training</a></li><li><a href="prices.html">Prices</a></li><li><a href="about.html">About</a></li><li><a href="contact.html">Contact</a></li></ul>
+    </div>
+    <div>
+      <h4>Follow</h4>
+      <ul><li><a href="https://www.instagram.com/insightout.fc">Instagram</a></li><li><a href="https://www.tiktok.com/@insight.out.train">TikTok</a></li><li><a href="https://www.youtube.com/@insightoutfc">YouTube</a></li><li><a href="terms.html">Terms</a></li><li><a href="privacy.html">Privacy</a></li></ul>
+    </div>
+  </div>
+  <p class="copy">&copy; 2026 Insight Out &middot; Soccer Training</p>
 </div></footer>
+<div class="stickybar" role="region" aria-label="Quick actions">
+  <a class="btn" href="#signup">Sign up</a>
+  <a class="btn ghost" href="tel:+15616391645">Call</a>
+</div>
+<script src="assets/signup.js" defer></script>
 </body>
 </html>
-
-
-
