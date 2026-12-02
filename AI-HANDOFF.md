@@ -27,3 +27,9 @@
 - Models: Astra (Codex on the Mac) built in 4 rounds; its sandbox can't open a browser, so Claude ran all browser checks and commits. code-reviewer approved (no invented facts, prices/form unchanged); its fixes applied.
 - Checked: 8 pages x 360/390/768/1440 - no sideways scroll, 0 broken images, 0 console errors, 0 outside requests; form tested; Most popular badge back.
 - Open: real-phone check of scroll smoothness; coach photo + real parent reviews still TODO. Merge only after Angel's yes, then check / and /sessions.html return 200.
+
+## 2026-12-01 (late) - Claude Code (Mac), Astra built
+- PUBLISHED with Angel's yes: PR #4 (scroll-driven 3D ball with the Insight Out logo printed in its panel, realistic roll, dive into the logo, finish in the goal) and PR #5 (fast-scroll fix).
+- Bug Angel found: the ball "broke" on fast scrolling. Cause: full-screen fixed WebGL canvas positioned from scrollY on the main thread lagged compositor scrolling. Fix: two small canvases inside the page (hero sticky stage + #journey), both kept painted.
+- Verified live: fast-flick screencasts (CPU 1x/2x/4x, 390 and 1440 wide), 8 pages x 4 widths, form, reduced motion, logo frames.
+- Open: a single blank frame (1/60 s) can remain when an upward flick starts exactly at the hero hand-off point - follow-up. Coach photo + real parent reviews still TODO. Real-iPhone check by Angel.
