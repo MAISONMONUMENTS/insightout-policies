@@ -80,3 +80,11 @@
 - PUBLISHED with Angel's yes: PR #16 (9f50121) - Umami Cloud tracking, cookieless, Hobby plan $0, US region, account info@maisonmonuments.com (Google sign-in), website ID 01a8abc6-c208-401b-9334-dab59876bd00. Counts page views plus taps by name only: Sign up button, Form completed, Sign-up sent by text / WhatsApp, Call tap, Instagram/TikTok/YouTube/Facebook tap, Review button. No form text sent. Privacy page has a "Visit counts" card.
 - Checked live: script loads on all pages, Umami realtime showed views + "Sign up button" events. 2 test visits from Claude are in the 4 Dec numbers.
 - Open: IP filter in Umami to exclude Angel's/Leang's own visits; optional view-only Share link for Leang (public to anyone with the link). Reviews still 0 - Leang to text parents the review link. After a week, read the funnel (visits -> Form completed -> Sign-up sent).
+
+## 2026-12-04 (late afternoon) - Claude Code, PC
+- PUBLISHED with Angel's yes: PR #17 (c63d1bb). /?nocount sets localStorage umami.disabled on that device (Umami IP filters need Pro, $20/mo); /?count undoes it. Hero image 1080x1920 348KB -> 810x1440 207KB + preload; 9 reel thumbnails (index + sessions) use data-poster, set by reels.js when the reel row nears the screen; apple-touch-icon on all pages; LocalBusiness alternateName "Insight Out Soccer Training" (matches GBP).
+- Checked live: all pages 200; phone LCP (slow 4G, 4x CPU) 6.1s -> 2.0s; ?nocount stops api/send. Reviewer: no bugs (note: ?nocount only on the home page link, by design).
+- Search Console: Request indexing done for /, sessions, prices, about, contact (sessions/prices/contact were "Discovered - not indexed", about "unknown to Google"). 404 = http://www.insightoutfc.com/ (old Aug crawl, now 301) - validation started. 2 redirects = http and www, correct. Messages: no manual actions.
+- Social: Instagram and YouTube link to the site; TikTok has no website link (needs 1,000 followers or business account).
+- Not checked: GBP website link (insightoutfc@gmail.com not signed in on the PC); PageSpeed API quota was used up, Lighthouse via npx was blocked, so speed measured in Playwright.
+- Next: Angel/Leang open insightoutfc.com/?nocount on each device; reviews (still 0); re-check Search Console indexing in ~1-2 weeks.
