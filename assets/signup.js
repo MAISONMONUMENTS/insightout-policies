@@ -1,6 +1,7 @@
 /* Insight Out FC - sign-up form + small page helpers.
-   No network calls, no storage, no tracking. The form only builds a text/WhatsApp
-   message that opens in the visitor's own app. */
+   No storage. The form only builds a text/WhatsApp message that opens in the
+   visitor's own app. Taps are counted by name only (Umami, no cookies): never
+   names, phone numbers or anything typed into the form. */
 (function () {
   'use strict';
 
@@ -100,6 +101,7 @@
         firstBad.focus();
         return;
       }
+      count('Form completed');
       var msg = buildMessage();
       var enc = encodeURIComponent(msg);
       el('send-sms').setAttribute('href', 'sms:+' + PHONE + '?&body=' + enc);
@@ -113,6 +115,29 @@
 
     function hideResult() { if (result && !result.hidden) { result.hidden = true; } }
   }
+
+  /* ---- tap counts: event name only, no personal data ---- */
+  function count(name) {
+    if (window.umami && typeof window.umami.track === 'function') { window.umami.track(name); }
+  }
+  function tapName(a) {
+    var href = a.getAttribute('href') || '';
+    if (a.id === 'send-sms') { return 'Sign-up sent by text'; }
+    if (a.id === 'send-wa') { return 'Sign-up sent by WhatsApp'; }
+    if (href.indexOf('tel:') === 0) { return 'Call tap'; }
+    if (/#signup$/.test(href)) { return 'Sign up button'; }
+    if (/instagram\.com/.test(href)) { return 'Instagram tap'; }
+    if (/tiktok\.com/.test(href)) { return 'TikTok tap'; }
+    if (/youtube\.com/.test(href)) { return 'YouTube tap'; }
+    if (/facebook\.com/.test(href)) { return 'Facebook tap'; }
+    if (/g\.page\/r\//.test(href)) { return 'Review button'; }
+    return '';
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target && e.target.closest ? e.target.closest('a[href]') : null;
+    var name = a ? tapName(a) : '';
+    if (name) { count(name); }
+  });
 
   var form = document.getElementById('signup-form');
   if (form) { initForm(form); }
