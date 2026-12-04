@@ -48,6 +48,7 @@
   ]
 }
 </script>
+<script>/* ?nocount on a device stops Umami counting it (owner visits); ?count undoes it */try{if(/[?&]nocount/.test(location.search)){localStorage.setItem('umami.disabled','1');}else if(/[?&]count/.test(location.search)){localStorage.removeItem('umami.disabled');}}catch(e){}</script>
 <script defer src="https://cloud.umami.is/script.js" data-website-id="01a8abc6-c208-401b-9334-dab59876bd00" data-domains="insightoutfc.com" data-do-not-track="true"></script>
 </head>
 <body class="home-page">
