@@ -1,3 +1,15 @@
+/* Reel thumbnails load when they come near the screen, so the hero image loads first. */
+(function () {
+  var vids = document.querySelectorAll('video[data-poster]');
+  function show(v) { v.poster = v.dataset.poster; }
+  if (!('IntersectionObserver' in window)) { vids.forEach(show); return; }
+  var io = new IntersectionObserver(function (entries) {
+    // Cards sit in a sideways row, so load every thumbnail once any card is near.
+    if (entries.some(function (e) { return e.isIntersecting; })) { vids.forEach(show); io.disconnect(); }
+  }, { rootMargin: '800px 0px' });
+  vids.forEach(function (v) { io.observe(v); });
+})();
+
 (function () {
   'use strict';
 
