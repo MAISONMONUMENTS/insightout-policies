@@ -33,3 +33,11 @@
 - Bug Angel found: the ball "broke" on fast scrolling. Cause: full-screen fixed WebGL canvas positioned from scrollY on the main thread lagged compositor scrolling. Fix: two small canvases inside the page (hero sticky stage + #journey), both kept painted.
 - Verified live: fast-flick screencasts (CPU 1x/2x/4x, 390 and 1440 wide), 8 pages x 4 widths, form, reduced motion, logo frames.
 - Open: a single blank frame (1/60 s) can remain when an upward flick starts exactly at the hero hand-off point - follow-up. Coach photo + real parent reviews still TODO. Real-iPhone check by Angel.
+
+## 2026-12-04 - Claude Code, PC
+- Checked live at 390px and 1440px: all 8 pages return 200, 0 console errors, 0 broken images, no sideways scroll. The old phone issues (caption behind "See prices", two-line Book button) are gone since the redesign; 6 hero video stills show no burned-in caption.
+- Found: no robots.txt or sitemap.xml, no canonical tags, and missing pages fell back to GitHub's plain 404 (scrolls sideways on phones, no way back to the site).
+- Changed on branch web/404-seo (draft PR): branded 404.html (noindex, root-absolute links, Sign up / Home / call), robots.txt, sitemap.xml (8 pages), canonical tag on each page = its og:url. No text, prices or ball code changed.
+- Checked: new 404 at 390/1440 has no sideways scroll, 0 broken images, 0 errors; side-by-side shots vs live sent to Angel. Reviewer agent: no issues.
+- Not done: the 1/60 s blank frame on an upward flick at the hero hand-off (needs a real phone; low value). Parent reviews still TODO in index.html - need real reviews from Angel. Handoff notes for PRs #10-#14 were never written; PR #9 (2 Dec notes) is still a draft.
+- Next: merge only after Angel's yes; then check / and /sessions.html return 200, /sitemap.xml and /robots.txt return 200, and a missing URL shows the new page. Then submit the sitemap in Google Search Console.
