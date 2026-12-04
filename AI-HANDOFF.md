@@ -74,3 +74,9 @@
 - Not done: the 1/60 s blank frame on an upward flick at the hero hand-off (needs a real phone; low value). Parent reviews still TODO in index.html - need real reviews from Angel. The 2 Dec notes from draft PR #9 are folded into this branch, so #9 can be closed.
 - Next: merge only after Angel's yes; then check / and /sessions.html return 200, /sitemap.xml and /robots.txt return 200, and a missing URL shows the new page. Then submit the sitemap in Google Search Console.
 - PUBLISHED with Angel's yes: PR #15 merged (6a7451a), PR #9 closed. Live check: 8 pages 200 with canonical tags, /robots.txt and /sitemap.xml 200, missing URLs (any depth, incl. /AI-HANDOFF.md) show the branded 404 at 390/1440 with no sideways scroll or broken images. Next: Angel submits sitemap.xml in Google Search Console; real parent reviews still needed.
+
+## 2026-12-04 (afternoon) - Claude Code, PC
+- Search Console: sitemap.xml submitted on the verified Domain property sc-domain:insightoutfc.com (account info@maisonmonuments.com, /u/1). Status Success, 8 pages discovered.
+- PUBLISHED with Angel's yes: PR #16 (9f50121) - Umami Cloud tracking, cookieless, Hobby plan $0, US region, account info@maisonmonuments.com (Google sign-in), website ID 01a8abc6-c208-401b-9334-dab59876bd00. Counts page views plus taps by name only: Sign up button, Form completed, Sign-up sent by text / WhatsApp, Call tap, Instagram/TikTok/YouTube/Facebook tap, Review button. No form text sent. Privacy page has a "Visit counts" card.
+- Checked live: script loads on all pages, Umami realtime showed views + "Sign up button" events. 2 test visits from Claude are in the 4 Dec numbers.
+- Open: IP filter in Umami to exclude Angel's/Leang's own visits; optional view-only Share link for Leang (public to anyone with the link). Reviews still 0 - Leang to text parents the review link. After a week, read the funnel (visits -> Form completed -> Sign-up sent).
