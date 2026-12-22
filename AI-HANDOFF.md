@@ -88,3 +88,10 @@
 - Social: Instagram and YouTube link to the site; TikTok has no website link (needs 1,000 followers or business account).
 - Not checked: GBP website link (insightoutfc@gmail.com not signed in on the PC); PageSpeed API quota was used up, Lighthouse via npx was blocked, so speed measured in Playwright.
 - Next: Angel/Leang open insightoutfc.com/?nocount on each device; reviews (still 0); re-check Search Console indexing in ~1-2 weeks.
+
+## 2026-12-22 - City names, Text button, booking rules (Claude Code, PC; coder agent built, Claude reviewed)
+- Branch web/cities-text-rules, draft PR. NOT live: merge only after Angel says yes.
+- Changed: Text button in the phone bar (9 pages, counted as "Text tap"); Boca Raton, Parkland, Fort Lauderdale, West Palm Beach (and Palm Beach) named in footer, FAQ, contact page, home description and schema; clearer titles on sessions and prices; 2 FAQ answers taken from the existing terms and privacy pages (payment/cancellation, filming).
+- Checked: 9 pages at 360/390/768/1440 no sideways scroll, 0 broken images among loaded ones, home page 0 console errors, prices and form unchanged. Not checked: real phone.
+- Waiting on the client: background check, insurance, CPR, licence; rain; refunds and package expiry; payment methods; training hours.
+- After merge: check / and /sessions.html return 200 and the Text button is live.

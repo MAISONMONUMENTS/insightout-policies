@@ -125,6 +125,7 @@
     if (a.id === 'send-sms') { return 'Sign-up sent by text'; }
     if (a.id === 'send-wa') { return 'Sign-up sent by WhatsApp'; }
     if (href.indexOf('tel:') === 0) { return 'Call tap'; }
+    if (href.indexOf('sms:') === 0) { return 'Text tap'; }
     if (/#signup$/.test(href)) { return 'Sign up button'; }
     if (/instagram\.com/.test(href)) { return 'Instagram tap'; }
     if (/tiktok\.com/.test(href)) { return 'TikTok tap'; }
