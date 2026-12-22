@@ -96,3 +96,8 @@
 - Waiting on the client: background check, insurance, CPR, licence; rain; refunds and package expiry; payment methods; training hours.
 - After merge: check / and /sessions.html return 200 and the Text button is live.
 - PUBLISHED with Angel's yes ("Yeah can you do it autonomously?"): PR #18 merged (38e537f). Live check: 8 pages 200, missing URL 404 with the branded page, Text button and city names on every page, both new FAQ items on home, files match main. Still not checked: real phone.
+
+## 2026-12-22 09:15 ET - Town pages drafted, NOT live (Claude Code, PC)
+- Draft PR #19, branch `web/town-pages`: `soccer-training-boca-raton.html` (1-on-1), `soccer-training-parkland.html` (small group), links from contact, sitemap.
+- Checked locally: 10 pages at 360/390/768/1440 no sideways scroll; photos load; prices match. Real phone not tested.
+- Before merge: real park names from the coach (TODO comment in both files) and Angel's yes on text and photos.
