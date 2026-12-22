@@ -95,3 +95,4 @@
 - Checked: 9 pages at 360/390/768/1440 no sideways scroll, 0 broken images among loaded ones, home page 0 console errors, prices and form unchanged. Not checked: real phone.
 - Waiting on the client: background check, insurance, CPR, licence; rain; refunds and package expiry; payment methods; training hours.
 - After merge: check / and /sessions.html return 200 and the Text button is live.
+- PUBLISHED with Angel's yes ("Yeah can you do it autonomously?"): PR #18 merged (38e537f). Live check: 8 pages 200, missing URL 404 with the branded page, Text button and city names on every page, both new FAQ items on home, files match main. Still not checked: real phone.
