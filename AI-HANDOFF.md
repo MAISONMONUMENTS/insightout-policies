@@ -108,3 +108,9 @@
 - Before merge: Angel's yes. After merge: check the live `assets/signup.js` and one package tap on the live page.
 - PUBLISHED with Angel's yes ("Merge it", 10:21 ET): PR #20 merged (df37a92). Live check 10:27 ET: 11 of 11 package buttons right, real taps at 375x812 right, no console errors, 8 pages 200. Real phone not tested.
 - Seen on the live site, older than this fix (ball effect of 2 Dec): when the ball rolls past an orange button, the button blinks dark for about 0.2 s. Cause: assets/site.css, `.btn` has a 0.16 s background transition that starts when the `story-ball-nudge` class is removed. The button still works. Not fixed yet.
+
+## 2026-12-23 10:49 ET - Buttons no longer blink dark when the ball passes, NOT live (Claude Code, PC; Luna reviewed)
+- Draft PR #21, branch `web/button-blink-fix`, only `assets/site.css`: the hover fade now runs on the two button colours (`--btn-bg`, `--btn-border`) instead of the background, so the background is back at once when the ball's nudge ends.
+- Old against new in a test browser, real wheel scrolling: phone size 14 of 14 passes blinked (162 ms on average), computer size 12 of 12 (167 ms); with the fix 0 of 26. 332 button looks on 9 pages compared, 0 different; soft hover fade kept. Safari engine on the Mac (button rules only): no fade starts any more. Luna approved 68529e4.
+- A new button style must set `--btn-bg` and `--btn-border`, not `background` or `border-color`; otherwise its hover does not fade.
+- Real phone and the full page in Safari not tested. Before merge: Angel's yes. After merge: the same scroll test on the live site.
