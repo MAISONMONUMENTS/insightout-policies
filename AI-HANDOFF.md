@@ -106,3 +106,5 @@
 - Draft PR #20, branch `web/signup-package-fix`, one line in `assets/signup.js`: "Choose this" on another package now clears the ready message, so an old package cannot be sent.
 - Checked on a local copy: old code 11 of 11 package buttons kept the old package, new code 0 of 11; message, text link and WhatsApp link right after the next "Sign up for training"; real taps at 375x812; no console errors. Real phone not tested.
 - Before merge: Angel's yes. After merge: check the live `assets/signup.js` and one package tap on the live page.
+- PUBLISHED with Angel's yes ("Merge it", 10:21 ET): PR #20 merged (df37a92). Live check 10:27 ET: 11 of 11 package buttons right, real taps at 375x812 right, no console errors, 8 pages 200. Real phone not tested.
+- Seen on the live site, older than this fix (ball effect of 2 Dec): when the ball rolls past an orange button, the button blinks dark for about 0.2 s. Cause: assets/site.css, `.btn` has a 0.16 s background transition that starts when the `story-ball-nudge` class is removed. The button still works. Not fixed yet.
