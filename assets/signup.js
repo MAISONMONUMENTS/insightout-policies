@@ -83,7 +83,7 @@
     Array.prototype.forEach.call(links, function (a) {
       a.addEventListener('click', function () {
         var sel = el('su-package');
-        if (sel) { sel.value = a.getAttribute('data-package'); }
+        if (sel) { sel.value = a.getAttribute('data-package'); hideResult(); }
       });
     });
 
