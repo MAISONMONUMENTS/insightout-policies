@@ -101,3 +101,8 @@
 - Draft PR #19, branch `web/town-pages`: `soccer-training-boca-raton.html` (1-on-1), `soccer-training-parkland.html` (small group), links from contact, sitemap.
 - Checked locally: 10 pages at 360/390/768/1440 no sideways scroll; photos load; prices match. Real phone not tested.
 - Before merge: real park names from the coach (TODO comment in both files) and Angel's yes on text and photos.
+
+## 2026-12-23 10:18 ET - Sign-up form: right package in the message, NOT live (Claude Code, PC; Luna reviewed)
+- Draft PR #20, branch `web/signup-package-fix`, one line in `assets/signup.js`: "Choose this" on another package now clears the ready message, so an old package cannot be sent.
+- Checked on a local copy: old code 11 of 11 package buttons kept the old package, new code 0 of 11; message, text link and WhatsApp link right after the next "Sign up for training"; real taps at 375x812; no console errors. Real phone not tested.
+- Before merge: Angel's yes. After merge: check the live `assets/signup.js` and one package tap on the live page.
