@@ -86,6 +86,10 @@ h1 + :is(.sub, .lead), h2 + .lead { margin-top: 20px; }
 .center { text-align: center; }
 .center .lead { margin-inline: auto; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
+/* Hover fades these two colours, not the background itself. The ball's nudge clears the
+   background for a moment, and fading it back in made the button blink dark. */
+@property --btn-bg { syntax: "<color>"; inherits: true; initial-value: transparent; }
+@property --btn-border { syntax: "<color>"; inherits: true; initial-value: transparent; }
 .btn {
   --btn-bg: var(--green);
   --btn-border: var(--green);
@@ -103,7 +107,7 @@ h1 + :is(.sub, .lead), h2 + .lead { margin-top: 20px; }
   text-align: center;
   text-decoration: none;
   cursor: pointer;
-  transition: background-color .16s, border-color .16s;
+  transition: --btn-bg .16s, --btn-border .16s;
 }
 .btn:hover { --btn-bg: #a5f7b9; --btn-border: #a5f7b9; }
 .btn.ghost {
@@ -193,8 +197,8 @@ h1 + :is(.sub, .lead), h2 + .lead { margin-top: 20px; }
 }
 .hero .kicker, .hero .sub { color: #e0f4e5; }
 .hero .sub { max-width: 51ch; font-size: clamp(1rem, 1.55vw, 1.19rem); }
-.hero .btn.ghost { background: #0a100bcc; border-color: #a6b8aa; }
-.hero .btn.ghost:hover { background: #283b2c; }
+.hero .btn.ghost { --btn-bg: #0a100bcc; --btn-border: #a6b8aa; }
+.hero .btn.ghost:hover { --btn-bg: #283b2c; }
 .hero-layout {
   display: grid;
   grid-template-columns: minmax(0, 60fr) minmax(0, 40fr);
@@ -432,7 +436,6 @@ html:has(.home-page), .home-page { overflow-x: clip; }
     isolation: isolate;
     background: transparent;
     border-color: transparent;
-    transition: none;
   }
   .story-enabled .btn.story-ball-nudge::before,
   .story-enabled .btn.story-ball-nudge::after,
