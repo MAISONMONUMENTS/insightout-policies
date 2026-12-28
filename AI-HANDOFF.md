@@ -115,3 +115,9 @@
 - A new button style must set `--btn-bg` and `--btn-border`, not `background` or `border-color`; otherwise its hover does not fade.
 - Real phone and the full page in Safari not tested. Before merge: Angel's yes. After merge: the same scroll test on the live site.
 - PUBLISHED with Angel's yes ("Put it live", 10:51 ET): PR #21 merged (bc22a2d). Live check 10:53-10:58 ET on insightoutfc.com, real wheel scrolling at 375x812 and 1280x800: 26 ball passes, 0 blinks (26 of 26 before the fix). 332 button looks on 9 pages compared with the tested copy, 0 different. No page errors, 8 pages 200, missing page 404, live files equal main. Visit counter blocked, nothing sent. A second agent read the live files back: the style file is byte for byte the merged one, all its checks OK (it did not scroll the page).
+
+## 2026-12-28 - Claude Code, PC: site icon is his real logo (draft PR, waits for Angel's yes)
+- Angel: Google shows an "IO" icon, why not his brother's logo. Likely cause: media/logo.png (the tab icon) is 465 x 464, not square, so Google Search used apple-touch-icon icon-1024.png, an old "IO" placeholder.
+- Changed: new square favicon-192.png and favicon.ico (16/32/48), white inside the ring so it reads on dark; icon-1024.png is now the logo on white (same file name); the icon link on all 9 pages. Shapes come from the logo tracing in assets/football.js. media/logo.png is untouched.
+- Checked: compared with media/logo.png, seen on light and dark down to 16 px, all icon links answer 200 on a local copy. Not checked: an iPhone home screen.
+- Next: merge on Angel's yes, check live. Google changes its picture later, on its own next visit.
