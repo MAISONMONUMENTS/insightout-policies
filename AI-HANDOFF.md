@@ -121,3 +121,4 @@
 - Changed: new square favicon-192.png and favicon.ico (16/32/48), white inside the ring so it reads on dark; icon-1024.png is now the logo on white (same file name); the icon link on all 9 pages. Shapes come from the logo tracing in assets/football.js. media/logo.png is untouched.
 - Checked: compared with media/logo.png, seen on light and dark down to 16 px, all icon links answer 200 on a local copy. Not checked: an iPhone home screen.
 - Next: merge on Angel's yes, check live. Google changes its picture later, on its own next visit.
+- PUBLISHED with Angel's yes ("Put it live", 28 Dec): PR #22 merged (38a1b38). Live check 11:02 ET: 9 of 9 pages carry the new icon link, the three icon files match the repo. Google's own picture changes later.
